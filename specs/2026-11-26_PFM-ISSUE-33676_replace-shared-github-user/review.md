@@ -105,3 +105,12 @@ from this feature branch, so it is not a parent.*
 
 Dropped:
 - cplace-fe / correctness — "Removing BOT_EMAIL from the gate silently disables the bot-author upmerge signal" — path not in diff
+
+## Iteration 3 — 2026-11-30
+
+*Reviewed two repositories against `plan.md`. github-actions: `origin/master...HEAD` (6 files); agents:
+plan-conformance, correctness, craft, test, security — all returned none. cplace-fe: `origin/main...HEAD` (2 files);
+agents: plan-conformance, correctness, craft, security — all returned none. best-practices did not run: neither repo
+has a rule that covers workflow files. 0 findings kept, 0 dropped in verification, 0 merged. The baseline excludes
+nothing: `test/PFM-ISSUE-33676-bot-identity` was branched from this feature branch (plan Phase 2 §1), so it is not a
+parent. clone-cplace-fe was not reviewed, as in iterations 1–2: it has no feature branch.*
