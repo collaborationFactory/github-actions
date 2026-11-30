@@ -116,6 +116,8 @@ test('JfrogCredentials uses the token when JFROG_TOKEN and JFROG_BASE64_TOKEN ar
 **File**: `tools/scripts/artifacts/jfrog-credentials.ts`
 **Changes**: Read `JFROG_TOKEN`. Add `JfrogAuthMode` and an `authMode` getter that decides by truthiness, so an empty string counts as absent. Add `getAuthKey()` (normalized nerf-dart key with exactly one trailing slash) and `toJSON()` redaction. `getJfrogUrlNoHttp()` and the existing fields stay unchanged; the legacy writer still uses them.
 
+_Revised after review (95e4829): `getAuthKey()` was later removed. Both modes key the dist `.npmrc` with `getJfrogUrlNoHttp()`, and `JFROG_URL` must end with `/` (README; see design.md decision 3). The `getAuthKey()` code and tests below show the Phase 1 state._
+
 ```ts
 export enum JfrogAuthMode {
   TOKEN = 'TOKEN',
@@ -390,7 +392,7 @@ Apply the `fe-snapshot.yml` pattern from Phase 1 to the other six reusables. Poi
 
 | Secret | Content | Used for |
 | --- | --- | --- |
-| `JFROG_URL` | URL of the npm repository artifacts are published to (`cplace-npm-local`); a trailing slash does not matter | `<scope>:registry=`, `publishConfig.registry`, `--registry=` and the credential key of the generated dist `.npmrc` |
+| `JFROG_URL` | URL of the npm repository artifacts are published to (`cplace-npm-local`); must end with `/`, or `npm publish` fails with ENEEDAUTH | `<scope>:registry=`, `publishConfig.registry`, `--registry=` and the credential key of the generated dist `.npmrc` |
 | `JFROG_USER` | JFrog user that owns `JFROG_TOKEN` | logged as the publishing identity; not used for authentication |
 | `JFROG_TOKEN` | JFrog reference token of `JFROG_USER` with deploy, delete and annotate rights on `cplace-npm-local` | publish, unpublish, `npm show` and `dist-tag`: written literally as `_authToken=${JFROG_TOKEN}` into the dist `.npmrc` and expanded by npm at runtime |
 | `JFROG_BASE64_TOKEN` | **Deprecated.** `base64(user:secret)` | `_auth` in the dist `.npmrc`, only when `JFROG_TOKEN` is not passed; the run shows a deprecation warning |
@@ -518,7 +520,7 @@ _2026-11-25: deferred by user decision until the feature branch is merged. The c
 ### Unit Tests:
 - `JfrogCredentials`:
   - mode selection: token only, legacy only, both (token wins), neither, and empty strings;
-  - `getAuthKey()` with no trailing slash, one and several;
+  - `getAuthKey()` with no trailing slash, one and several (removed with `getAuthKey()` in 95e4829);
   - `toJSON()` redaction;
   - `requireForPublishing()` annotations and throw.
 - `NxProject.writeNPMRCInDist`: exact two-line token content with the literal placeholder, and no token value, `always-auth` or `email`. The legacy fixture assertions are unchanged.

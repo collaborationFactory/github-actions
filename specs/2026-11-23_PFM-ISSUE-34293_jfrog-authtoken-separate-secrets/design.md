@@ -39,7 +39,7 @@ The rollout is the hard part, not the code: all callers pass secrets explicitly 
    - Minting and secret assignment are done by the user with existing token tooling and the maintained token list; no code or workflow involvement.
    - Today's service-account grouping across repos is preserved.
 3. **Dist `.npmrc` format (token path)**: exactly two lines — `<scope>:registry=<JFROG_URL>` and `//<host>/<path>/:_authToken=${JFROG_TOKEN}`, with the placeholder written **literally** so npm expands it from the step env.
-   - The auth key is derived from `JFROG_URL` normalized to end in exactly one `/`; `JFROG_URL` itself is used unchanged everywhere else, so its stored format does not matter.
+   - The auth key is `JFROG_URL` without the scheme (`getJfrogUrlNoHttp()`), the same key the legacy `.npmrc` uses. `JFROG_URL` is not normalized and must end with `/`: without it, npm's pre-publish credential check drops the last path segment of the registry URL and `npm publish` fails with ENEEDAUTH in both modes. The README states the requirement; the existing secrets already end with `/`.
    - `always-auth` and `email` are dropped; the legacy `_auth` path stays byte-for-byte unchanged.
 4. **Transition mechanics**: dual-support window — `JFROG_TOKEN` and `JFROG_BASE64_TOKEN` both `required: false` in the reusables.
    - Token present → `_authToken` path (legacy ignored); only legacy present → `_auth` path plus a `::warning::` deprecation annotation; neither, in a mode that publishes/deletes → fail fast with a clear error.
@@ -114,9 +114,9 @@ Success criteria:
 
 ### 3. Generated dist `.npmrc` format
 
-**Chosen Approach:** Literal `${JFROG_TOKEN}`, normalized key, minimal lines
+**Chosen Approach:** Literal `${JFROG_TOKEN}`, key like the legacy one, minimal lines
 
-**Rationale:** Writing the placeholder literally keeps the token out of the dist file and the `console.log` at `nx-project.ts:306` (research open question 9). npm looks up credentials by the registry's nerf-dart with a trailing slash, so the key is normalized to end in exactly one `/` regardless of the `JFROG_URL` secret's format; `JFROG_URL` itself stays unchanged for `<scope>:registry=`, `publishConfig.registry` and `--registry=`, so whatever works today keeps working. `always-auth` is removed in current npm and `email` has no role with tokens.
+**Rationale:** Writing the placeholder literally keeps the token out of the dist file and the `console.log` at `nx-project.ts:306` (research open question 9). The auth key is `JFROG_URL` without the scheme, as in the legacy `.npmrc`, and `JFROG_URL` stays unchanged for `<scope>:registry=`, `publishConfig.registry` and `--registry=`, so whatever works today keeps working. _Revised after review (95e4829, e2181e3): there is no key normalization. The first version normalized the key to one trailing `/`, but that does not help: npm's pre-publish check looks up the key of the registry URL with its last segment dropped when the URL has no trailing slash, so publishing fails with ENEEDAUTH in both modes unless `JFROG_URL` itself ends with `/`. The README documents that requirement instead of adding normalization code; the existing secrets already end with `/`._ `always-auth` is removed in current npm and `email` has no role with tokens.
 
 **Alternatives Considered:**
 - **Write the expanded token value**: Rejected because the token would sit in the dist file and logs, relying solely on GitHub masking, and it contradicts the ticket's pattern.
@@ -124,7 +124,7 @@ Success criteria:
 
 **Implications:**
 - All npm calls running in the dist `cwd` must have `JFROG_TOKEN` in env — true today since they run inside the same composite step; the token line is only written when the token is present, avoiding npm's "Failed to replace env in config" error.
-- Unit tests must cover `JFROG_URL` with and without a trailing slash.
+- `JFROG_URL` must end with `/` (README); a URL without it fails at the first `npm publish` with ENEEDAUTH, in both modes.
 - The legacy `_auth` output (and `test-data.ts:84-88` fixture) remain byte-for-byte unchanged.
 
 ---
@@ -200,7 +200,7 @@ Success criteria:
 - **Unit tests, then pilot directly on a real FE repo**: Rejected because the first live unpublish/dist-tag with `_authToken` would hit real `cplace-npm-local` packages, departing from 34282/34283 practice.
 
 **Implications:**
-- Unit: legacy fixture unchanged; new token fixture; selection cases (token only / legacy only + warning / both → token / neither → fail fast); key normalization with and without trailing slash; file contains literal `${JFROG_TOKEN}`, never the value.
+- Unit: legacy fixture unchanged; new token fixture; selection cases (token only / legacy only + warning / both → token / neither → fail fast); file contains literal `${JFROG_TOKEN}`, never the value.
 - Live: legacy-only, token-only, and neither scenarios on `clone-cplace-fe` with callers pointed at the feature-branch ref; changing the clone repo's secrets requires the user's consent.
 - Pilot `cplace-remote-filesystem-fe` after merge, then remaining 13 repos.
 
@@ -211,7 +211,7 @@ Success criteria:
 Install auth and publish auth stay separated. `DOT_NPMRC` → `use-npmrc` → `~/.npmrc` continues to serve installs. The publish side gains a second credential mode: the TS tooling selects `_authToken` when `JFROG_TOKEN` is present and falls back to the legacy `_auth` otherwise, writing the corresponding per-project dist `.npmrc`.
 
 ### Key Components
-1. **`JfrogCredentials` (`tools/scripts/artifacts/jfrog-credentials.ts`)**: reads `JFROG_TOKEN` in addition to the existing vars; decides the credential mode; derives the trailing-slash auth key; reports missing credentials.
+1. **`JfrogCredentials` (`tools/scripts/artifacts/jfrog-credentials.ts`)**: reads `JFROG_TOKEN` in addition to the existing vars; decides the credential mode; reports missing credentials. The auth key is `getJfrogUrlNoHttp()`, unchanged from the legacy path.
 2. **`writeNPMRCInDist` (`nx-project.ts:293-313`)**: writes the two-line token `.npmrc` (literal placeholder) or the unchanged legacy four-line one; logs the publishing identity, never a token.
 3. **Artifacts entry points (`artifacts-handler.ts`, `cleanup-snapshots.ts`)**: emit the deprecation annotation on the legacy path and fail fast when a publish/delete mode has no credentials.
 4. **Reusable workflows (7)**: declare `JFROG_TOKEN` and `JFROG_BASE64_TOKEN` as optional and pass both into the composite step env.

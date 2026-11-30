@@ -294,6 +294,8 @@ Executed 2026-11-24/25 against `TEST_BRANCH` recreated from the final `FB` (P2, 
 | N1 | 45592796748 | run started (no startup failure); `snapshot` `failure`; `"authMode":"NONE"`; `failure` annotation `No JFrog credentials: …`; no `About to build`, no publish; 0 new tarballs | none | pass | caller without either line |
 | N2 | 45598268998 | artifacts step `failure` at the gate; `"authMode":"NONE"`; `No JFrog credentials` annotation; no dist, `npm show` or `unpublish` line | none | pass | PR #4 without label, closed |
 
+**T1r, rerun after review (2026-11-30):** run `46423593537`, `success`. The live matrix above ran on `TEST_BRANCH` built from `e07372d`, before 95e4829 changed the token `.npmrc` key to `getJfrogUrlNoHttp()`. `TEST_BRANCH` was recreated from `fb729a6` (`6481b99`, P2 empty) and the T1 case repeated with replay upstream #3028 on `MB`. The snapshot job used `fe-snapshot.yml@6481b99`. Evidence: 16× `//cplace.jfrog.io/artifactory/api/npm/cplace-npm-test/:_authToken=${JFROG_TOKEN}` + `Publishing as JFrog user`; `"authMode":"TOKEN"`; 16 `+ @cplace-next/` lines (`0.0.0-SNAPSHOT-mx3a7x2i-20261130`, kept); 0 auth errors, 0 leaks, no annotation. Verdict: pass.
+
 Additional observations (all `pass`): S2 caller switch 45483321535, T4a 45485152799, N1 restore 45594470871, L3 restore 45604293438. Each ran in the expected mode (token or legacy), had nothing affected and published nothing.
 
 **Summary:** 9 pass (T4 and L3 with deviation D1), 1 fail (T5, blocked by pre-existing D2), 1 skipped (T6). Every dist-`.npmrc` npm command ran with the token: publish (T1, T2, T4), `show` (T2, T3), `unpublish` (T2, T3), `dist-tag add`/`rm` (T4). No `Failed to replace env in config`, no `"token":`/`"base64Token":` key and no auth error in any run.

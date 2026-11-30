@@ -30,7 +30,7 @@ The new tests cover three outcomes of `requiresPublishCredentials()`. A release 
 
 ### [1.3] 💡 Credential-mode branching and a per-project log line inside the .npmrc writer
 
-- [x] Resolved — removed getAuthKey() so both auth modes key the .npmrc with getJfrogUrlNoHttp(), because npm-registry-fetch walks the registry URL prefix by prefix (trailing slash included) and so matches either key form, which makes design decision 3's trailing-slash premise unnecessary; the .npmrc building and the per-project log line stay in NxProject by choice.
+- [x] Resolved — removed getAuthKey() so both auth modes key the .npmrc with getJfrogUrlNoHttp(), so the token key matches the legacy one. Correction after the PR review: the trailing slash does matter, because npm's pre-publish check drops the last path segment of a registry URL without one, so `JFROG_URL` must end with `/` in both modes (README); the .npmrc building and the per-project log line stay in NxProject by choice.
 
 **Agent(s):** craft
 
