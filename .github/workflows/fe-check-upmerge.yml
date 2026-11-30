@@ -21,8 +21,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      # cplace-cli makes local merge commits (--no-push), which need an author. --global, as before,
-      # in case the CLI merges outside the checkout.
+      # cplace-cli makes local merge commits (--no-push), which need an author. --global because the
+      # CLI may merge in a working tree outside the checkout.
+      # 41898282 is the github-actions[bot] user id (gh api users/github-actions%5Bbot%5D)
       - name: Configure git identity
         run: |
           git config --global user.name 'github-actions[bot]'

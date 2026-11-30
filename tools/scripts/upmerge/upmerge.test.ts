@@ -2,6 +2,10 @@ import { expect } from '@jest/globals';
 import * as child_process from 'child_process';
 import { UpmergeHandler } from './upmerge';
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 test('can detect that upmerge is needed', async () => {
   jest
     .spyOn(child_process, 'execSync')
@@ -83,6 +87,4 @@ test('does not configure a git identity', async () => {
     commands.some((c) => c.includes('user.name') || c.includes('user.email'))
   ).toBe(false);
   expect(slackSpy).toHaveBeenCalledWith({ message: '' });
-  execSpy.mockRestore();
-  slackSpy.mockRestore();
 });
