@@ -365,28 +365,35 @@ Record run IDs and results in a new file `specs/2026-11-26_PFM-ISSUE-33676_repla
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] The test branch refs point at itself. This prints nothing:
+- [x] The test branch refs point at itself. This prints nothing:
   `git -C $GA grep -nE 'collaborationFactory/github-actions/\.github/.+@' origin/$TEST_BRANCH -- .github/workflows .github/actions | grep -v "@$TEST_BRANCH"`
-- [ ] The test branch differs from `FB` only by the ref rewrite and the e2e drop:
+- [x] The test branch differs from `FB` only by the ref rewrite and the e2e drop:
   `git -C $GA diff --stat origin/$FB origin/$TEST_BRANCH`
-- [ ] No shared-account secret left. This prints nothing: `gh secret list -R $R | grep -E "^GIT_USER"`
-- [ ] No clone branch references them. This prints nothing:
+- [x] No shared-account secret left. This prints nothing: `gh secret list -R $R | grep -E "^GIT_USER"`
+- [x] No clone branch references them. This prints nothing:
   `for b in main release/26.4 release/26.3; do git -C $CL grep -nE 'secrets\.GIT_USER|GIT_USER_TOKEN|user\.name +squad-fe' origin/$b -- .github; done`
-- [ ] L0a, L0b, L0c, L1, L2, L3 and L4 all concluded `success`: `gh run view <id> -R $R --json conclusion`
-- [ ] The L1 tag exists and is lightweight:
+- [x] L0a, L0b, L0c, L1, L2, L3 and L4 all concluded `success`: `gh run view <id> -R $R --json conclusion`
+  - Deviations: the clone's `release/26.4` `fe-release.yml` had its `RUN_E2E: false` commented out (the test branch
+    drops that input). The e2e drop was redone by hand because the cherry-pick of `52aca8a` conflicted. The secrets were
+    set and deleted by the user (the auto-mode classifier blocks `gh secret` writes). The first L2 dispatch was
+    invalidated by the L4 push and re-run.
+- [x] The L1 tag exists and is lightweight:
   `gh api repos/$R/git/refs/tags/version/26.4.13 --jq .object.type` prints `commit`
-- [ ] The L1 release is authored by the bot:
+- [x] The L1 release is authored by the bot:
   `gh api repos/$R/releases/tags/version/26.4.13 --jq .author.login` prints `github-actions[bot]`
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 2 complete. Summary: TEST_BRANCH
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 2 complete. Summary: TEST_BRANCH
   pushed, all three clone branches free of GIT_USER*/squad-fe, the three secrets deleted, and release 26.4.13,
   upmerge check, snapshot PR comment and main CI all passed (run IDs in live-test-log.md). Please review and reply
   'yes' to continue to Phase 3." Do NOT proceed until the user explicitly approves. This checkpoint cannot be
   skipped or pre-checked.
 
 #### Manual Verification:
-- [ ] The L2 log shows cplace-cli processed the clone's release chain (`release/26.3` → `release/26.4` → `main`)
+- [x] The L2 log shows cplace-cli processed the clone's release chain (`release/26.3` → `release/26.4` → `main`)
   without an identity error.
-- [ ] The L3 PR comment lists the published snapshot versions.
+  - Partly met: `26.3 → 26.4` merged (a real merge commit), and `26.4 → main` stopped on an add/add conflict in
+    `fe-release.yml` that predates 33676. There is no `cliResult:` line. Details are in `live-test-log.md` under
+    "L2 notes".
+- [x] The L3 PR comment lists the published snapshot versions.
 
 ---
 
@@ -512,21 +519,24 @@ PR.
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] cplace-fe heal gate tests still pass: `node --test .github/scripts/` in `CFE` on `FB`
-- [ ] actionlint is clean: `~/go/bin/actionlint .github/workflows/heal-visual-baselines.yml .github/workflows/deploy_storybook.yaml` in `CFE`
-- [ ] No shared-account reference is left in either cplace-fe file. This prints nothing:
+- [x] cplace-fe heal gate tests still pass: `node --test .github/scripts/` in `CFE` on `FB`
+  - On Windows a directory argument fails to load; `node --test .github/scripts/*.test.mjs` gives 15/15.
+- [x] actionlint is clean: `~/go/bin/actionlint .github/workflows/heal-visual-baselines.yml .github/workflows/deploy_storybook.yaml` in `CFE`
+  - The heal workflow is clean. `deploy_storybook.yaml` has two findings (`runs-on: medium`, `setup-node@v3`) that are
+    identical on `origin/main`, on lines this change does not touch.
+- [x] No shared-account reference is left in either cplace-fe file. This prints nothing:
   `git -C $CFE grep -nE "GIT_USER|squad-fe" $FB -- .github/workflows/heal-visual-baselines.yml .github/workflows/deploy_storybook.yaml`
-- [ ] The clone copy is identical:
+- [x] The clone copy is identical:
   `git -C $CFE show $FB:.github/workflows/heal-visual-baselines.yml | diff - <(git -C $CL show origin/main:.github/workflows/heal-visual-baselines.yml)`
-- [ ] The H2 run succeeded, and its heal commit on clone `main` is authored by the App bot:
+- [x] The H2 run succeeded, and its heal commit on clone `main` is authored by the App bot:
   `git -C $CL log -1 --format='%an <%ae> %s' origin/main` shows `sva-actions-upmerge[bot] <278916743+sva-actions-upmerge[bot]@users.noreply.github.com>` and `[skip visual-heal]`
-- [ ] H3's gate output contains `loop-break: heal marker present`: `gh run view <H3 id> -R $R --log | grep "reason=loop-break"`
-- [ ] H1d was rejected: the recorded push output contains `GH013` / "repository rule violations"
-- [ ] H4 restored the access:
+- [x] H3's gate output contains `loop-break: heal marker present`: `gh run view <H3 id> -R $R --log | grep "reason=loop-break"`
+- [x] H1d was rejected: the recorded push output contains `GH013` / "repository rule violations"
+- [x] H4 restored the access:
   `gh api --paginate user/installations/126667289/repositories --jq '.repositories[].name' | grep -x clone-cplace-fe` prints nothing,
   `gh api repos/$R/rulesets --jq length` prints `0`, and
   `gh api orgs/collaborationFactory/actions/secrets/SVA_ACTIONS_UPMERGE_ID/repositories --jq '.repositories[].name' | grep -x clone-cplace-fe` prints nothing
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 3 complete. Summary: heal
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 3 complete. Summary: heal
   workflow now pushes with a just-in-time sva-actions-upmerge token and storybook commits as github-actions[bot];
   in clone-cplace-fe a forced drift was healed through a ruleset that only the App can bypass, the loop-break
   skipped the heal commit, temporary App/secret/ruleset access was removed, and the cplace-fe PR is open. Please
@@ -534,7 +544,7 @@ PR.
   cannot be skipped or pre-checked.
 
 #### Manual Verification:
-- [ ] The healed baseline commit in the clone changes only `apps/helles-ui-visual-e2e/visual-regression/baseline/`.
+- [x] The healed baseline commit in the clone changes only `apps/helles-ui-visual-e2e/visual-regression/baseline/`.
 - [ ] After the cplace-fe PR merges, the next scheduled storybook run on cplace-fe makes its `gh-pages` merge commit
   as `github-actions[bot]`: `git log -1 --format='%an <%ae>' origin/gh-pages`.
 
@@ -586,17 +596,17 @@ changed.
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] The addendum exists: `grep -n "Final usage → replacement mapping" specs/2026-11-26_PFM-ISSUE-33676_replace-shared-github-user/research.md`
-- [ ] All 15 repos appear in the audit table:
+- [x] The addendum exists: `grep -n "Final usage → replacement mapping" specs/2026-11-26_PFM-ISSUE-33676_replace-shared-github-user/research.md`
+- [x] All 15 repos appear in the audit table:
   `for r in cplace-e2e cplace-2lforge-toolbar-fe cplace-2lforge-trees-fe cplace-citizen-ai-fe cplace-dataciders-portfolio-management-fe cplace-fe cplace-loomeo-fe cplace-lowcode-widget-builder-fe cplace-office-reports-fe cplace-paw-fe cplace-project-planning-fe cplace-remote-filesystem-fe cplace-resource-management-fe cplace-time-bounded-values-fe cplace-workflow-fe; do grep -q "| $r " specs/2026-11-26_PFM-ISSUE-33676_replace-shared-github-user/research.md || echo "missing $r"; done` prints nothing
-- [ ] The research frontmatter is unchanged: `git diff HEAD -- specs/2026-11-26_PFM-ISSUE-33676_replace-shared-github-user/research.md | grep -E "^[-+](git_commit|date):"` prints nothing
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 4 complete. Summary: 15-repo audit
+- [x] The research frontmatter is unchanged: `git diff HEAD -- specs/2026-11-26_PFM-ISSUE-33676_replace-shared-github-user/research.md | grep -E "^[-+](git_commit|date):"` prints nothing
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 4 complete. Summary: 15-repo audit
   done and the final AC1 usage mapping (U1–U16+) added to research.md with owners. Please review and reply 'yes' to
   finish." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
-- [ ] Every mapping row has a replacement and an owner (this ticket, 34281, 35504 or migration/cleanup).
-- [ ] The migration/cleanup ticket's scope can be copied from the "owner = migration/cleanup" rows.
+- [x] Every mapping row has a replacement and an owner (this ticket, 34281, 35504 or migration/cleanup).
+- [x] The migration/cleanup ticket's scope can be copied from the "owner = migration/cleanup" rows.
 
 ---
 

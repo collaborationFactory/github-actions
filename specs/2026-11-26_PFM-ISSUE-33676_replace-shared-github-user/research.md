@@ -214,3 +214,74 @@ Caller templates (`.github/workflow-templates/fe/`):
 6. **Retiring `fe-tag.yml`/`workflows/fe-release.yml`.** When can they be deleted (after release lines 25.4-26.4 reach end of life)? Is that in scope for 33676, or a separate cleanup?
 7. **Side findings in upmerge, not about authentication but in the files being touched:** the undeclared `inputs.GHA_REF` (`fe-check-upmerge.yml:20`), the hard-coded `--release 5.17` (`upmerge.ts`), unquoted `git config` arguments, and `printenv` in the composite action.
 8. **Template permissions for upmerge.** Should narrowing the `fe-check-upmerge` template to `contents: read` be done here, or left to PFM-ISSUE-35504?
+
+## Addendum (2026-11-30): Final usage → replacement mapping (AC1)
+
+This addendum records the final state after implementation and the read-only audit of the 15 FE repos. The live
+evidence for AC2/AC3 (release, upmerge, PR snapshot comment, main CI and App-token heal, all in `clone-cplace-fe`
+with the `GIT_USER*` secrets deleted) is in [`live-test-log.md`](./live-test-log.md).
+
+**Typo in the design:** the `github-actions[bot]` user id is **41898282**
+(`gh api users/github-actions%5Bbot%5D`), not `41898828` as written in `design.md`. The noreply address used
+everywhere is `41898282+github-actions[bot]@users.noreply.github.com`.
+
+### Mapping
+
+Owners: **33676** is this ticket. **cleanup** is the FE migration/cleanup ticket.
+
+| # | Use | Where | Replacement | Status | Owner |
+|---|---|---|---|---|---|
+| U1 | Release tag push | `fe-release-flow.yml` | `GITHUB_TOKEN` | Done. Re-verified in L1 with the secrets deleted (lightweight tag `version/26.4.13`). | 34282 (#189) |
+| U2 | GitHub release creation | `fe-release-flow.yml` | `GITHUB_TOKEN` | Done. In L1 the release author is `github-actions[bot]`. | 34283 (#183) |
+| U3 | Snapshot workflow checkout | `fe-snapshot.yml` | `GITHUB_TOKEN` | Done. Re-verified in L4. | 34285 (#182) |
+| U4 | Legacy tag push via PAT, which triggers the deprecated `workflows/fe-release.yml` | `fe-tag.yml` | Retired by migrating consumers to `fe-release-flow.yml` | Open. See U13. | cleanup |
+| U5 | Release flow git identity | `fe-release-flow.yml` "Configure git user" | Fixed `github-actions[bot]`. The secrets are `required: false` and unused. | Done. Verified in L1. | 33676 |
+| U6 | Upmerge check git identity | `fe-check-upmerge.yml`, `upmerge.ts`, upmerge caller template | Fixed `github-actions[bot]` (`--global`). `upmerge.ts` no longer runs `git config`. The template no longer passes `GIT_USER*`. | Done. Verified in L2, where the identity was exercised by the `26.3 → 26.4` merge commit. | 33676 |
+| U7 | PR "published artifacts" comment | `fe-pr-snapshot.yml` | `GITHUB_TOKEN` | Done. Verified in L3 (one comment by `github-actions[bot]`). | 33676 (verification) |
+| U8 | Cross-repo checkout for e2e | cplace-fe `devkit-test-template.yaml` (the only one across the 15 repos) | `sva-actions-read-product-fe` App token | Done. Confirmed by the audit. | 34281 |
+| U9 | Docs | `README.md` "Required secrets" | `GIT_USER*` removed from the required secrets. Says the bot identity is set by the flow, and when a repo can delete each secret. | Done | 33676 |
+| U10 | cplace-fe visual-baseline heal push | cplace-fe `heal-visual-baselines.yml` | Just-in-time `sva-actions-upmerge` App token; commit as `sva-actions-upmerge[bot]`; heal job `contents: read` | Done in [cplace-fe#3101](https://github.com/collaborationFactory/cplace-fe/pull/3101). Verified in H1d/H2/H3 (ruleset bypass, loop-break). | 33676 |
+| U11 | cplace-fe storybook `gh-pages` merge identity | cplace-fe `deploy_storybook.yaml` | `github-actions[bot]` | Done in cplace-fe#3101. The first post-merge `gh-pages` commit is still to be checked. | 33676 |
+| U12 | Heal gate `BOT_EMAIL` | cplace-fe `heal-visual-baselines.yml` gate step | Dropped. The gate never used it on dispatch, and loop-break uses the `[skip visual-heal]` marker. | Done in cplace-fe#3101 (heal-gate tests 15/15) | 33676 |
+| U13 | `fe-tag.yml` callers that pass `GIT_USER_TOKEN`/`GIT_USER`/`GIT_USER_EMAIL`, and the deprecated `workflows/fe-release.yml` callers that it triggers | All 14 `frontend-product` repos (see the audit table) | Migrate each repo to `fe-release-flow.yml`. Then delete `fe-tag.yml` and the deprecated `workflows/fe-release.yml`. | Open | cleanup |
+| U14 | Explicit `GIT_USER_EMAIL`/`GIT_USER` passes to `fe-check-upmerge.yml` | cplace-fe, cplace-paw-fe, cplace-office-reports-fe, cplace-workflow-fe | Drop the two lines from each caller. They still validate against the optional declarations, so this is not urgent. | Open | cleanup |
+| U15 | cplace-fe `squad-fe` pusher guard | cplace-fe `push_to_release.yaml:43` (`github.event.pusher.name != 'squad-fe'`) | Remove together with the cplace-fe `fe-tag.yml` call (U13) | Open | cleanup |
+| U16 | Optional, unused `GIT_USER`/`GIT_USER_EMAIL` declarations | `fe-check-upmerge.yml`, `fe-release-flow.yml` | Remove from `workflow_call.secrets` once U14 and the release-flow callers no longer pass them | Open | cleanup |
+| U17 | `GIT_USER*` repo secrets | every FE repo except `clone-cplace-fe` (deleted there by 33676) | Delete `GIT_USER`/`GIT_USER_EMAIL` after U14. Delete `GIT_USER_TOKEN` after U13. | Open | cleanup |
+
+**Note on the deprecated `workflows/fe-release.yml`:** it does not read `GIT_USER_TOKEN` itself. It depends on the PAT
+only because it is triggered by the tag that `fe-tag.yml` pushes with the PAT (a `GITHUB_TOKEN` tag push would not
+trigger it). So `GIT_USER_TOKEN` can go once `fe-tag.yml` is no longer called, which is what the README rule says.
+
+Not in scope, and not a credential or a git identity: `squad-fe` as the npm `package.json` `author` in
+`tools/scripts/artifacts/nx-project.ts`. The comment in clone-cplace-fe's test-only `zz-tag-push-canary.yml` is also
+excluded.
+
+### Audit of the 15 FE repos (default branch, 2026-11-30)
+
+Method: a shallow clone of each default branch, then
+`git grep -nE 'GIT_USER(_TOKEN|_EMAIL)?\b|squad-fe|repository:|git clone|gh repo clone|create-github-app-token|fe-tag\.yml|workflows/fe-release\.yml|fe-check-upmerge\.yml|fe-release-flow\.yml' HEAD -- .github`.
+No repo calls `fe-release-flow.yml` on its default branch yet.
+
+| Repo | Default branch @ commit | `fe-tag.yml` + `GIT_USER*` (U13) | Deprecated `workflows/fe-release.yml` (U13) | Explicit `GIT_USER*` upmerge pass (U14) | `squad-fe` | Cross-repo checkout / App token |
+|---|---|---|---|---|---|---|
+| cplace-e2e | `master` @ 4e631e6 | none | none | none | none | none |
+| cplace-2lforge-toolbar-fe | `master` @ b514150 | `fe-release.yml:39,47-49` | `fe-tag-pushed.yml:15` | none | none | none |
+| cplace-2lforge-trees-fe | `master` @ 74acdd8 | `fe-release.yml:39,47-49` | `fe-tag-pushed.yml:15` | none | none | none |
+| cplace-citizen-ai-fe | `master` @ 01a2606 | `fe-release.yml:39,47-49` | `fe-tag-pushed.yml:15` | none | none | none |
+| cplace-dataciders-portfolio-management-fe | `main` @ 4265e0f | `fe-release.yml:30,38-40` | `fe-tag-pushed.yml:15` | none | none | none (the `.github/agents/*.md` hits are prose about "repository") |
+| cplace-fe | `main` @ bd1924a | `push_to_release.yaml:44,53-55` | `on_tag_pushed.yaml:20` | `cron_check_upmerge.yaml:18-19` | `push_to_release.yaml:43` pusher guard (U15); `deploy_storybook.yaml:44` (U11, fixed in #3101) | `devkit-test-template.yaml:91,102` App tokens, `:115-151` five cross-repo checkouts (U8, done); `heal-visual-baselines.yml` `GIT_USER*` (U10/U12, fixed in #3101) |
+| cplace-loomeo-fe | `main` @ 9f87bd5 | `release.yml:30,38-40` | `tag_pushed.yml:15` | none | none | none |
+| cplace-lowcode-widget-builder-fe | `master` @ 703f3be | `fe-release.yml:43,51-53` | `fe-tag-pushed.yml:19` | none | none | none |
+| cplace-office-reports-fe | `master` @ 3978df6 | `push_release.yml:39,47-49` | `tag_pushed.yml:15` | `cron_check_upmerge.yml:14-15` | none | none |
+| cplace-paw-fe | `master` @ 5604748 | `fe-release.yml:43,51-53` | `fe-tag-pushed.yml:19` | `cron_check_upmerge.yaml:18-19` | none | none |
+| cplace-project-planning-fe | `master` @ 5084a7f | `fe-release.yml:39,47-49` | `fe-tag-pushed.yml:15` | none | none | none |
+| cplace-remote-filesystem-fe | `master` @ 6b996fd | `fe-release.yml:39,47-49` | `fe-tag-pushed.yml:15` | none | none | none |
+| cplace-resource-management-fe | `master` @ 8159898 | `fe-release.yml:37,45-47` | `fe-tag-pushed.yml:13` | none | none | none |
+| cplace-time-bounded-values-fe | `master` @ b7f0214 | `fe-release.yml:39,47-49` | `fe-tag-pushed.yml:15` | none | none | none |
+| cplace-workflow-fe | `master` @ dd3225d | `push_release.yml:39,47-49` | `tag_pushed.yml:15` | `cron_check_upmerge.yml:14-15` | none | none |
+
+The audit matches the design. The only cross-repo checkout is cplace-fe's devkit e2e, which is already on an App
+token. The explicit upmerge passes are exactly cplace-fe, cplace-paw-fe, cplace-office-reports-fe and
+cplace-workflow-fe. No shared-account use was found outside the rows above. Release branches were not audited: they
+follow the 34281 decision (frozen, covered by the cleanup ticket).
