@@ -53,7 +53,8 @@ replace-registry-host=never
 
 This tells npm to fetch each `resolved` URL **verbatim** rather than rewriting its host onto the configured registry.
 It makes an un-normalized lockfile install on any npm version, so it protects **consumer** repositories too, not just
-this one. JFrog URLs stay authenticated by the secret, so it introduces no dependency on anonymous JFrog access.
+this one. Entries on the proxy stay authenticated by the token in the generated `~/.npmrc`. JFrog entries outside the
+proxy prefix get no credentials.
 
 **The rewrite it disables is broken on npm 11, not on npm 10.** Measured 2026-08-14 with a one-package fixture, on a
 runner and locally:

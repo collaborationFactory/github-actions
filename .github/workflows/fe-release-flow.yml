@@ -22,8 +22,9 @@ on:
         required: true
       JFROG_USER:
         required: true
+      # deprecated, replaced by JFROG_TOKEN; used only when JFROG_TOKEN is not passed
       DOT_NPMRC:
-        required: true
+        required: false
       # Unused since PFM-ISSUE-33676 (the git identity is the github-actions bot). Kept optional so
       # callers that still pass them keep working; removed by the FE migration/cleanup ticket.
       GIT_USER:
@@ -78,6 +79,7 @@ jobs:
     with:
       GHA_REF: ''
     secrets:
+      JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}
       DOT_NPMRC: ${{ secrets.DOT_NPMRC }}
 
   build:
@@ -136,6 +138,7 @@ jobs:
       - name: Use .npmrc
         uses: collaborationFactory/github-actions/.github/actions/use-npmrc@master
         with:
+          jfrog-token: ${{ secrets.JFROG_TOKEN }}
           dot-npmrc: ${{ secrets.DOT_NPMRC }}
 
       - name: Install Modules

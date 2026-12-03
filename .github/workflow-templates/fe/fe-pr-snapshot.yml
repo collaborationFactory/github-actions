@@ -20,4 +20,3 @@ jobs:
       JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}
       JFROG_URL: ${{ secrets.JFROG_URL }}
       JFROG_USER: ${{ secrets.JFROG_USER }}
-      DOT_NPMRC: ${{ secrets.DOT_NPMRC }}

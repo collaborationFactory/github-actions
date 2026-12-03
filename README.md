@@ -9,8 +9,8 @@ JavaScript action runtime since June 2026).
   the latest majors: checkout v6, cache v5, setup-node v6, upload-artifact v7, download-artifact v8,
   github-script v9, sonarqube-scan-action v8.
 - Self-hosted runners must run GitHub Actions Runner **>= 2.327.1**.
-- `.npmrc` provisioning uses the in-repo composite `.github/actions/use-npmrc` (input `dot-npmrc`),
-  referenced per release branch like all internal composites.
+- `.npmrc` provisioning uses the in-repo composite `.github/actions/use-npmrc` (input `jfrog-token`;
+  `dot-npmrc` is deprecated), referenced per release branch like all internal composites.
 - `.github/dependabot.yml` keeps the SHA pins current on `master` and the active release branches
   (`release/25.2` through `release/26.2`) via per-branch `target-branch` entries; each branch gets
   one grouped Action-update PR per week.
@@ -82,10 +82,10 @@ run ends green with the warning "FORCE is ignored".
 
 ### Required secrets
 
-Passed with `secrets: inherit`: `JFROG_TOKEN`, `JFROG_URL`, `JFROG_USER`, `DOT_NPMRC`,
-and optionally `PERCY_TOKEN`. The caller needs `permissions: contents: write`; the flow grants it
-only to the `release` and `github-release` jobs. The flow sets the `github-actions[bot]` git
-identity itself; `GIT_USER` and `GIT_USER_EMAIL` are still accepted but unused. The upmerge check
+Passed with `secrets: inherit`: `JFROG_TOKEN`, `JFROG_URL`, `JFROG_USER`, and optionally
+`PERCY_TOKEN`. The caller needs `permissions: contents: write`; the flow grants it only to the
+`release` and `github-release` jobs. The flow sets the `github-actions[bot]` git identity itself;
+`GIT_USER` and `GIT_USER_EMAIL` are still accepted but unused. The upmerge check
 (`fe-check-upmerge.yml`) needs only `SLACK_TOKEN_UPMERGE`.
 
 The tag is pushed with `GITHUB_TOKEN`; the flow does not use `GIT_USER_TOKEN`. The deprecated
@@ -97,13 +97,13 @@ A repo can delete `GIT_USER` and `GIT_USER_EMAIL` once no caller passes them exp
 
 #### JFrog and npm secrets (all FE workflows)
 
-| Secret               | Content                                                                                                                             | Used for                                                                                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `JFROG_URL`          | URL of the npm repository artifacts are published to (`cplace-npm-local`); must end with `/`, or `npm publish` fails with ENEEDAUTH | `<scope>:registry=`, `publishConfig.registry`, `--registry=` and the credential key of the generated dist `.npmrc`                                    |
-| `JFROG_USER`         | JFrog user that owns `JFROG_TOKEN`                                                                                                  | logged as the publishing identity; not used for authentication                                                                                        |
-| `JFROG_TOKEN`        | JFrog reference token of `JFROG_USER` with deploy, delete and annotate rights on `cplace-npm-local`                                 | publish, unpublish, `npm show` and `dist-tag`: written literally as `_authToken=${JFROG_TOKEN}` into the dist `.npmrc` and expanded by npm at runtime |
-| `JFROG_BASE64_TOKEN` | **Deprecated.** `base64(user:secret)`                                                                                               | `_auth` in the dist `.npmrc`, only when `JFROG_TOKEN` is not passed; the run shows a deprecation warning                                              |
-| `DOT_NPMRC`          | a complete `.npmrc`                                                                                                                 | installs (`npm ci`), `npm search`/`npm view` in snapshot cleanup, third-party registries; never used for publishing                                   |
+| Secret               | Content                                                                                                                                                                                                                     | Used for                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `JFROG_URL`          | URL of the npm repository artifacts are published to (`cplace-npm-local`); must end with `/`, or `npm publish` fails with ENEEDAUTH                                                                                         | `<scope>:registry=`, `publishConfig.registry`, `--registry=` and the credential key of the generated dist `.npmrc`                                                                                                                                                                                                                                                                                                          |
+| `JFROG_USER`         | JFrog user that owns `JFROG_TOKEN`                                                                                                                                                                                          | logged as the publishing identity; not used for authentication                                                                                                                                                                                                                                                                                                                                                              |
+| `JFROG_TOKEN`        | JFrog reference token of `JFROG_USER` with deploy, delete and annotate rights on `cplace-npm-local`, and **read on the `cplace-npm` virtual** (for `cplace-project-planning-fe`, `JFROG_USER` must be in `bryntum-readers`) | publish, unpublish, `npm show` and `dist-tag`: written literally as `_authToken=${JFROG_TOKEN}` into the dist `.npmrc` and expanded by npm at runtime; installs: `use-npmrc` writes it literally as `_authToken` for the `cplace-npm` virtual into `~/.npmrc` (`npm ci`, `npm view`/`npm search` in snapshot cleanup). Read-only workflows (install-deps, licenses, sonar) therefore receive this publish-capable token too |
+| `JFROG_BASE64_TOKEN` | **Deprecated.** `base64(user:secret)`                                                                                                                                                                                       | `_auth` in the dist `.npmrc`, only when `JFROG_TOKEN` is not passed; the run shows a deprecation warning                                                                                                                                                                                                                                                                                                                    |
+| `DOT_NPMRC`          | **Deprecated.** A complete `.npmrc`                                                                                                                                                                                         | installs, only when `JFROG_TOKEN` is not passed; the run shows a deprecation warning, and a `::notice::` when both are passed; never used for publishing                                                                                                                                                                                                                                                                    |
 
 To migrate a repository: set the `JFROG_TOKEN` secret (and make `JFROG_USER` its owner), then replace the
 `JFROG_BASE64_TOKEN:` line with `JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}` in every caller that references the
@@ -112,6 +112,18 @@ those reusables do not declare `JFROG_TOKEN` and still require `JFROG_BASE64_TOK
 `secrets: inherit` pick it up without an edit. Keep the `JFROG_BASE64_TOKEN` repository secret while a
 release branch still passes it. A publishing or deleting run without either secret fails with "No JFrog
 credentials".
+
+To switch installs to `JFROG_TOKEN` (the token needs read on the `cplace-npm` virtual, see the table):
+
+- In every caller that references the reusables `@master`, replace the `DOT_NPMRC:` line with
+  `JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}` in the `fe-install-deps`, `fe-licenses` and `fe-sonar` callers,
+  and delete it in the others, which already pass `JFROG_TOKEN`.
+- Callers that reference `@release/26.4` or older stay unchanged. Keep the `DOT_NPMRC` repository secret while
+  a release branch still uses it.
+- Workflows called with `secrets: inherit` switch without an edit.
+- A run with neither secret fails in `use-npmrc` with "No npm credentials".
+- The generated `~/.npmrc` authenticates only the cplace npm proxy. Lockfile entries on other JFrog paths are
+  fetched without credentials and fail, so normalize them first (`tools/scripts/lockfile/README.md`).
 
 ### Tag rulesets
 
