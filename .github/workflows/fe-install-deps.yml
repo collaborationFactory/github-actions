@@ -7,8 +7,11 @@ on:
         type: string
         required: true
     secrets:
+      JFROG_TOKEN:
+        required: false
+      # deprecated, replaced by JFROG_TOKEN; used only when JFROG_TOKEN is not passed
       DOT_NPMRC:
-        required: true
+        required: false
 
 jobs:
   install-deps:
@@ -32,6 +35,7 @@ jobs:
       - name: Use .npmrc
         uses: collaborationFactory/github-actions/.github/actions/use-npmrc@master
         with:
+          jfrog-token: ${{ secrets.JFROG_TOKEN }}
           dot-npmrc: ${{ secrets.DOT_NPMRC }}
 
       - name: Install modules
