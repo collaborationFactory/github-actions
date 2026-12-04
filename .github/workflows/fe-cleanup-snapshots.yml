@@ -38,13 +38,13 @@ jobs:
           key: ${{ runner.os }}-modules-${{ hashFiles('**/package-lock.json') }}
 
       - name: Use .npmrc
-        uses: collaborationFactory/github-actions/.github/actions/use-npmrc@master
+        uses: collaborationFactory/github-actions/.github/actions/use-npmrc@test/PFM-ISSUE-34294-npmrc
         with:
           jfrog-token: ${{ secrets.JFROG_TOKEN }}
           dot-npmrc: ${{ secrets.DOT_NPMRC }}
 
       - name: Cleanup Snapshot Artifacts
-        uses: collaborationFactory/github-actions/.github/actions/snapshots@master
+        uses: collaborationFactory/github-actions/.github/actions/snapshots@test/PFM-ISSUE-34294-npmrc
         env:
           JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}
           JFROG_BASE64_TOKEN: ${{ secrets.JFROG_BASE64_TOKEN }}
