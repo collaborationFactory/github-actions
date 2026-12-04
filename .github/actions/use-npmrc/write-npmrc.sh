@@ -34,7 +34,7 @@ main() {
     printf 'registry=%s\n%s:_authToken=%s\n' \
       "${JFROG_NPM_PROXY}" "${JFROG_NPM_PROXY#https:}" "${token}" >"${npmrc}"
     if [[ -n "${dot_npmrc}" ]]; then
-      echo '::notice::DOT_NPMRC is passed but ignored, because JFROG_TOKEN is set. Remove the DOT_NPMRC line from this caller.'
+      echo '::notice::DOT_NPMRC is passed but ignored, because JFROG_TOKEN is set. Remove the DOT_NPMRC line from this caller; with secrets: inherit there is nothing to do until the DOT_NPMRC repository secret is deleted.'
     fi
   elif [[ -n "${dot_npmrc}" ]]; then
     printf '%s\n' "${dot_npmrc}" >"${npmrc}"

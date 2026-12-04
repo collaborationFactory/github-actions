@@ -16,8 +16,9 @@ rewrites the host onto the configured registry and **discards the registry's pat
 | requested | `https://cplace.jfrog.io/update-browserslist-db/-/…` → **404** |
 | correct | `https://cplace.jfrog.io/artifactory/api/npm/cplace-npm/update-browserslist-db/-/…` → 200 |
 
-The failure is hard to read because the broken URL's prefix is the `JFROG_URL` secret, so CI masks it as `***`. That
-is why **every message these scripts print names a package path, never a URL.**
+The failure can be hard to read: when `~/.npmrc` comes from the `DOT_NPMRC` secret, the broken URL's prefix is part
+of that secret, so CI masks it as `***`. That is why **every message these scripts print names a package path, never
+a URL.**
 
 ## Why bash and jq, in a repository that is otherwise TypeScript
 

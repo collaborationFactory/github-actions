@@ -43,6 +43,18 @@ replace-registry-host=never" ]
   [ "$(stat -c %a "${NPMRC}")" = '600' ]
 }
 
+@test "tightens a pre-existing ~/.npmrc to owner-only" {
+  [[ "$(uname -s)" != MINGW* && "$(uname -s)" != MSYS* ]] || skip 'NTFS has no Unix file modes'
+  printf 'stale=content\n' >"${NPMRC}"
+  chmod 644 "${NPMRC}"
+  export JFROG_TOKEN='test-token'
+
+  run "${WRITE}"
+
+  [ "${status}" -eq 0 ]
+  [ "$(stat -c %a "${NPMRC}")" = '600' ]
+}
+
 @test "uses JFROG_NPM_PROXY from lib.sh as the registry" {
   # shellcheck source=tools/scripts/lockfile/lib.sh
   source "${BATS_TEST_DIRNAME}/../../../tools/scripts/lockfile/lib.sh"

@@ -178,6 +178,8 @@ describe('NxProject.deleteArtifact', () => {
 
   beforeEach(() => {
     jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+    jest.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
+    jest.spyOn(fs, 'writeFileSync').mockReturnValue();
   });
 
   test('looks the version up in the JFrog registry, not the public one', async () => {
@@ -190,7 +192,7 @@ describe('NxProject.deleteArtifact', () => {
       )
     );
 
-    await anApp().deleteArtifact(version);
+    await anApp().deleteArtifact(version, new JfrogCredentials());
 
     const [command, options] = (execSync as jest.Mock).mock.calls[0];
     expect(command).toBe(
@@ -209,7 +211,7 @@ describe('NxProject.deleteArtifact', () => {
       )
     );
 
-    await anApp().deleteArtifact(version);
+    await anApp().deleteArtifact(version, new JfrogCredentials());
 
     expect((execSync as jest.Mock).mock.calls[1][0]).toBe(
       'npm unpublish @cplace-next/my-app@0.0.0-my-branch-46 --force'
@@ -219,7 +221,7 @@ describe('NxProject.deleteArtifact', () => {
   test('skips the deletion when the package is unknown to the registry', async () => {
     npmShowFails('npm error code E404\nnpm error 404 Not Found - GET ...');
 
-    await anApp().deleteArtifact(version);
+    await anApp().deleteArtifact(version, new JfrogCredentials());
 
     expect((execSync as jest.Mock).mock.calls).toHaveLength(1);
   });
@@ -234,7 +236,7 @@ describe('NxProject.deleteArtifact', () => {
       )
     );
 
-    await anApp().deleteArtifact(version);
+    await anApp().deleteArtifact(version, new JfrogCredentials());
 
     expect((execSync as jest.Mock).mock.calls).toHaveLength(1);
   });
@@ -245,7 +247,7 @@ describe('NxProject.deleteArtifact', () => {
       .mockImplementation((() => undefined) as never);
     npmShowFails('npm error code E500\nnpm error 500 Internal Server Error');
 
-    await anApp().deleteArtifact(version);
+    await anApp().deleteArtifact(version, new JfrogCredentials());
 
     expect((execSync as jest.Mock).mock.calls).toHaveLength(1);
     expect(exit).toHaveBeenCalledWith(1);
@@ -256,7 +258,29 @@ describe('NxProject.deleteArtifact', () => {
     jest
       .spyOn(fs, 'existsSync')
       .mockImplementation((p) => !String(p).endsWith('.npmrc'));
-    jest.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
+    const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
+    process.env.JFROG_URL =
+      'https://cplace.jfrog.io/artifactory/cplace-npm-local/';
+    process.env.JFROG_USER = 'jfrog_user';
+    process.env.JFROG_TOKEN = 'secret_value';
+    (execSync as jest.Mock).mockReturnValue(
+      Buffer.from(
+        JSON.stringify({ name: '@cplace-next/my-app', versions: [] })
+      )
+    );
+
+    await anApp().deleteArtifact(version, new JfrogCredentials());
+
+    expect(writeFileSync).toHaveBeenCalledWith(
+      expect.stringContaining('dist/apps/my-app/.npmrc'.replace(/\//g, sep)),
+      expect.stringContaining(':_authToken=${JFROG_TOKEN}')
+    );
+    expect(writeFileSync.mock.invocationCallOrder[0]).toBeLessThan(
+      (execSync as jest.Mock).mock.invocationCallOrder[0]
+    );
+  });
+
+  test('overwrites an existing dist .npmrc before the lookup', async () => {
     const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
     process.env.JFROG_URL =
       'https://cplace.jfrog.io/artifactory/cplace-npm-local/';
@@ -294,6 +318,11 @@ describe('NxProject release dist-tags', () => {
     );
   }
 
+  beforeEach(() => {
+    jest.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
+    jest.spyOn(fs, 'writeFileSync').mockReturnValue();
+  });
+
   test('a release publishes under release-X.Y unless it is staged', () => {
     const project = aReleaseApp();
     expect(project.getTag()).toBe('release-26.4');
@@ -305,7 +334,7 @@ describe('NxProject release dist-tags', () => {
   test('promote moves release-X.Y to the version, then removes the staging tag', () => {
     (execSync as jest.Mock).mockReturnValue(Buffer.from(''));
 
-    aReleaseApp().promote();
+    aReleaseApp().promote(new JfrogCredentials());
 
     const calls = (execSync as jest.Mock).mock.calls;
     expect(calls.map(([command]) => command)).toEqual([
@@ -315,36 +344,23 @@ describe('NxProject release dist-tags', () => {
     expect(calls[0][1].cwd).toContain('dist/apps/my-app'.replace(/\//g, sep));
   });
 
-  test('promote restores the dist .npmrc a rebuild removed, before moving the tag', () => {
+  test('promote writes the dist .npmrc before moving the tag', () => {
     (execSync as jest.Mock).mockReturnValue(Buffer.from(''));
-    const project = aReleaseApp();
-    project.npmrcContent =
-      '@cplace-next:registry=https://cplace.jfrog.io/artifactory/cplace-npm-local/';
-    jest.spyOn(fs, 'existsSync').mockReturnValue(false);
-    jest.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
     const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
+    process.env.JFROG_URL =
+      'https://cplace.jfrog.io/artifactory/cplace-npm-local/';
+    process.env.JFROG_USER = 'jfrog_user';
+    process.env.JFROG_TOKEN = 'secret_value';
 
-    project.promote();
+    aReleaseApp().promote(new JfrogCredentials());
 
     expect(writeFileSync).toHaveBeenCalledWith(
       expect.stringContaining('dist/apps/my-app/.npmrc'.replace(/\//g, sep)),
-      project.npmrcContent
+      expect.stringContaining(':_authToken=${JFROG_TOKEN}')
     );
     expect(writeFileSync.mock.invocationCallOrder[0]).toBeLessThan(
       (execSync as jest.Mock).mock.invocationCallOrder[0]
     );
-  });
-
-  test('promote leaves an existing dist .npmrc alone', () => {
-    (execSync as jest.Mock).mockReturnValue(Buffer.from(''));
-    const project = aReleaseApp();
-    project.npmrcContent = 'anything';
-    jest.spyOn(fs, 'existsSync').mockReturnValue(true);
-    const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
-
-    project.promote();
-
-    expect(writeFileSync).not.toHaveBeenCalled();
   });
 
   test('a failed move of release-X.Y fails the run and keeps the staging tag', () => {
@@ -355,7 +371,7 @@ describe('NxProject release dist-tags', () => {
       throw Object.assign(new Error('Command failed'), { status: 1 });
     });
 
-    aReleaseApp().promote();
+    aReleaseApp().promote(new JfrogCredentials());
 
     expect(exit).toHaveBeenCalledWith(1);
     expect((execSync as jest.Mock).mock.calls).toHaveLength(1);
@@ -370,7 +386,7 @@ describe('NxProject release dist-tags', () => {
         throw Object.assign(new Error('Command failed'), { status: 1 });
       });
 
-    aReleaseApp().promote();
+    aReleaseApp().promote(new JfrogCredentials());
 
     expect(exit).not.toHaveBeenCalled();
     expect(console.warn).toHaveBeenCalled();
@@ -387,7 +403,7 @@ describe('NxProject release dist-tags', () => {
       '@cplace-next'
     );
 
-    lib.promote();
+    lib.promote(new JfrogCredentials());
 
     expect(execSync).not.toHaveBeenCalled();
   });
