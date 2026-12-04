@@ -256,6 +256,10 @@ export class NxProject {
         );
         console.log(`Generated package.json: ${this.getPrettyPackageJson()}`);
       }
+      // The dist directory can exist without its .npmrc (see restoreNpmrcInDist).
+      if (jfrogCredentials && !fs.existsSync(this.getNpmrcPathInDist()))
+        this.writeNPMRCInDist(jfrogCredentials, this.scope);
+      else this.restoreNpmrcInDist();
       // Has to run after the dist .npmrc exists, so the lookup is authenticated
       // against JFrog rather than falling through to an anonymous 404.
       console.log('Checking if package exists in registry');
@@ -323,6 +327,22 @@ export class NxProject {
     console.log('wrote .npmrc to:  ' + npmrcPathInDist);
   }
 
+  /**
+   * Puts back the dist .npmrc this project wrote before publishing, if it is gone.
+   * nx rebuilds a published library from its local cache when a later project
+   * depends on it, and that replaces the dist directory without the .npmrc. npm
+   * then sees only ~/.npmrc, which authenticates the cplace-npm read virtual and
+   * not JFROG_URL (PFM-ISSUE-34294), so every call against JFROG_URL fails with
+   * E401.
+   */
+  private restoreNpmrcInDist() {
+    const npmrcPathInDist = this.getNpmrcPathInDist();
+    if (!this.npmrcContent || fs.existsSync(npmrcPathInDist)) return;
+    console.log(`Restoring the dist .npmrc of ${this.name}: a rebuild removed it`);
+    fs.mkdirSync(path.dirname(npmrcPathInDist), { recursive: true });
+    fs.writeFileSync(npmrcPathInDist, this.npmrcContent);
+  }
+
   public setVersionOrGeneratePackageJsonInDist(
     version: Version,
     registry: string
@@ -384,6 +404,7 @@ export class NxProject {
     const scopedPackage = `${this.scope}/${this.name}`;
     const releaseTag = this.version.getNpmTag();
     const options = { cwd: this.getPathToProjectInDist() };
+    this.restoreNpmrcInDist();
     try {
       console.log(
         execSync(
