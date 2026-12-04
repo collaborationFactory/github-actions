@@ -7,9 +7,12 @@ on:
       SONAR_CLOUD_TOKEN:
         required: true
         description: "SonarCloud authentication token"
+      JFROG_TOKEN:
+        required: false
+        description: "JFrog token; authenticates npm installs against the cplace-npm virtual"
       DOT_NPMRC:
-        required: true
-        description: "Contents of the .npmrc file for authenticating against private npm registries"
+        required: false
+        description: "Deprecated, replaced by JFROG_TOKEN; used only when JFROG_TOKEN is not passed"
     inputs:
       SONAR_CLOUD_ORG:
         required: false
@@ -58,6 +61,7 @@ jobs:
         id: use-npmrc
         uses: collaborationFactory/github-actions/.github/actions/use-npmrc@master
         with:
+          jfrog-token: ${{ secrets.JFROG_TOKEN }}
           dot-npmrc: ${{ secrets.DOT_NPMRC }}
 
       - name: Install dependencies

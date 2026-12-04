@@ -22,4 +22,4 @@ jobs:
       FOSS_DIST: dist
       CUSTOM_LICENSES_JSON: custom-licenses/custom-licenses.json
     secrets:
-      DOT_NPMRC: ${{ secrets.DOT_NPMRC }}
+      JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}

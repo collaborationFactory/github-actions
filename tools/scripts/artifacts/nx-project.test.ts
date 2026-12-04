@@ -250,6 +250,34 @@ describe('NxProject.deleteArtifact', () => {
     expect((execSync as jest.Mock).mock.calls).toHaveLength(1);
     expect(exit).toHaveBeenCalledWith(1);
   });
+
+  test('writes the dist .npmrc before the lookup when a rebuild removed it from an existing dist directory', async () => {
+    // the release flow's failure cleanup: dist/ exists, but nx replaced the project's directory
+    jest
+      .spyOn(fs, 'existsSync')
+      .mockImplementation((p) => !String(p).endsWith('.npmrc'));
+    jest.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
+    const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
+    process.env.JFROG_URL =
+      'https://cplace.jfrog.io/artifactory/cplace-npm-local/';
+    process.env.JFROG_USER = 'jfrog_user';
+    process.env.JFROG_TOKEN = 'secret_value';
+    (execSync as jest.Mock).mockReturnValue(
+      Buffer.from(
+        JSON.stringify({ name: '@cplace-next/my-app', versions: [] })
+      )
+    );
+
+    await anApp().deleteArtifact(version, new JfrogCredentials());
+
+    expect(writeFileSync).toHaveBeenCalledWith(
+      expect.stringContaining('dist/apps/my-app/.npmrc'.replace(/\//g, sep)),
+      expect.stringContaining(':_authToken=${JFROG_TOKEN}')
+    );
+    expect(writeFileSync.mock.invocationCallOrder[0]).toBeLessThan(
+      (execSync as jest.Mock).mock.invocationCallOrder[0]
+    );
+  });
 });
 
 describe('NxProject release dist-tags', () => {
@@ -285,6 +313,38 @@ describe('NxProject release dist-tags', () => {
       `npm dist-tag rm @cplace-next/my-app release-26.4-pending --registry=${JFROG_REGISTRY}`,
     ]);
     expect(calls[0][1].cwd).toContain('dist/apps/my-app'.replace(/\//g, sep));
+  });
+
+  test('promote restores the dist .npmrc a rebuild removed, before moving the tag', () => {
+    (execSync as jest.Mock).mockReturnValue(Buffer.from(''));
+    const project = aReleaseApp();
+    project.npmrcContent =
+      '@cplace-next:registry=https://cplace.jfrog.io/artifactory/cplace-npm-local/';
+    jest.spyOn(fs, 'existsSync').mockReturnValue(false);
+    jest.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
+    const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
+
+    project.promote();
+
+    expect(writeFileSync).toHaveBeenCalledWith(
+      expect.stringContaining('dist/apps/my-app/.npmrc'.replace(/\//g, sep)),
+      project.npmrcContent
+    );
+    expect(writeFileSync.mock.invocationCallOrder[0]).toBeLessThan(
+      (execSync as jest.Mock).mock.invocationCallOrder[0]
+    );
+  });
+
+  test('promote leaves an existing dist .npmrc alone', () => {
+    (execSync as jest.Mock).mockReturnValue(Buffer.from(''));
+    const project = aReleaseApp();
+    project.npmrcContent = 'anything';
+    jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+    const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
+
+    project.promote();
+
+    expect(writeFileSync).not.toHaveBeenCalled();
   });
 
   test('a failed move of release-X.Y fails the run and keeps the staging tag', () => {

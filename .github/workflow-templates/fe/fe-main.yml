@@ -25,7 +25,7 @@ jobs:
     with:
       GHA_REF: ''
     secrets:
-      DOT_NPMRC: ${{ secrets.DOT_NPMRC }}
+      JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}
 
   # This job is only needed in case you are using Percy
   e2e-tests:
