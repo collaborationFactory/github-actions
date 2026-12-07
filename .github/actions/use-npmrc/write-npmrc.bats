@@ -12,6 +12,11 @@ setup() {
   unset JFROG_TOKEN DOT_NPMRC
 }
 
+# GNU stat takes -c, BSD stat (macOS) takes -f.
+file_mode() {
+  stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"
+}
+
 @test "writes registry, auth token and mitigation when only JFROG_TOKEN is set" {
   export JFROG_TOKEN='test-token'
 
@@ -40,7 +45,7 @@ replace-registry-host=never" ]
   run "${WRITE}"
 
   [ "${status}" -eq 0 ]
-  [ "$(stat -c %a "${NPMRC}")" = '600' ]
+  [ "$(file_mode "${NPMRC}")" = '600' ]
 }
 
 @test "tightens a pre-existing ~/.npmrc to owner-only" {
@@ -52,7 +57,7 @@ replace-registry-host=never" ]
   run "${WRITE}"
 
   [ "${status}" -eq 0 ]
-  [ "$(stat -c %a "${NPMRC}")" = '600' ]
+  [ "$(file_mode "${NPMRC}")" = '600' ]
 }
 
 @test "uses JFROG_NPM_PROXY from lib.sh as the registry" {

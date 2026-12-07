@@ -11,6 +11,24 @@ import { JfrogCredentials } from './jfrog-credentials';
 
 jest.mock('child_process');
 
+function givenJfrogTokenEnv(
+  url = 'https://cplace.jfrog.io/artifactory/cplace-npm-local/'
+) {
+  process.env.JFROG_URL = url;
+  process.env.JFROG_USER = 'jfrog_user';
+  process.env.JFROG_TOKEN = 'secret_value';
+}
+
+function expectDistNpmrcWrittenBeforeNpm(writeFileSync: jest.SpyInstance) {
+  expect(writeFileSync).toHaveBeenCalledWith(
+    expect.stringContaining('dist/apps/my-app/.npmrc'.replace(/\//g, sep)),
+    expect.stringContaining(':_authToken=${JFROG_TOKEN}')
+  );
+  expect(writeFileSync.mock.invocationCallOrder[0]).toBeLessThan(
+    (execSync as jest.Mock).mock.invocationCallOrder[0]
+  );
+}
+
 afterEach(() => {
   jest.resetAllMocks();
   jest.clearAllMocks();
@@ -126,10 +144,7 @@ test('regular app is always publishable regardless of public_api.ts', async () =
 test('NxProject writes a token .npmrc when JFROG_TOKEN is set', () => {
   jest.spyOn(fs, 'existsSync').mockReturnValue(true);
   const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
-  process.env.JFROG_URL =
-    'https://cplace.jfrog.io/artifactory/cplace-npm-test/';
-  process.env.JFROG_USER = 'jfrog_user';
-  process.env.JFROG_TOKEN = 'secret_value';
+  givenJfrogTokenEnv('https://cplace.jfrog.io/artifactory/cplace-npm-test/');
   const nxProject = new NxProject(
     'my-app',
     NxProjectKind.Application,
@@ -259,10 +274,7 @@ describe('NxProject.deleteArtifact', () => {
       .spyOn(fs, 'existsSync')
       .mockImplementation((p) => !String(p).endsWith('.npmrc'));
     const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
-    process.env.JFROG_URL =
-      'https://cplace.jfrog.io/artifactory/cplace-npm-local/';
-    process.env.JFROG_USER = 'jfrog_user';
-    process.env.JFROG_TOKEN = 'secret_value';
+    givenJfrogTokenEnv();
     (execSync as jest.Mock).mockReturnValue(
       Buffer.from(
         JSON.stringify({ name: '@cplace-next/my-app', versions: [] })
@@ -271,21 +283,12 @@ describe('NxProject.deleteArtifact', () => {
 
     await anApp().deleteArtifact(version, new JfrogCredentials());
 
-    expect(writeFileSync).toHaveBeenCalledWith(
-      expect.stringContaining('dist/apps/my-app/.npmrc'.replace(/\//g, sep)),
-      expect.stringContaining(':_authToken=${JFROG_TOKEN}')
-    );
-    expect(writeFileSync.mock.invocationCallOrder[0]).toBeLessThan(
-      (execSync as jest.Mock).mock.invocationCallOrder[0]
-    );
+    expectDistNpmrcWrittenBeforeNpm(writeFileSync);
   });
 
   test('overwrites an existing dist .npmrc before the lookup', async () => {
     const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
-    process.env.JFROG_URL =
-      'https://cplace.jfrog.io/artifactory/cplace-npm-local/';
-    process.env.JFROG_USER = 'jfrog_user';
-    process.env.JFROG_TOKEN = 'secret_value';
+    givenJfrogTokenEnv();
     (execSync as jest.Mock).mockReturnValue(
       Buffer.from(
         JSON.stringify({ name: '@cplace-next/my-app', versions: [] })
@@ -294,13 +297,7 @@ describe('NxProject.deleteArtifact', () => {
 
     await anApp().deleteArtifact(version, new JfrogCredentials());
 
-    expect(writeFileSync).toHaveBeenCalledWith(
-      expect.stringContaining('dist/apps/my-app/.npmrc'.replace(/\//g, sep)),
-      expect.stringContaining(':_authToken=${JFROG_TOKEN}')
-    );
-    expect(writeFileSync.mock.invocationCallOrder[0]).toBeLessThan(
-      (execSync as jest.Mock).mock.invocationCallOrder[0]
-    );
+    expectDistNpmrcWrittenBeforeNpm(writeFileSync);
   });
 });
 
@@ -347,20 +344,11 @@ describe('NxProject release dist-tags', () => {
   test('promote writes the dist .npmrc before moving the tag', () => {
     (execSync as jest.Mock).mockReturnValue(Buffer.from(''));
     const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
-    process.env.JFROG_URL =
-      'https://cplace.jfrog.io/artifactory/cplace-npm-local/';
-    process.env.JFROG_USER = 'jfrog_user';
-    process.env.JFROG_TOKEN = 'secret_value';
+    givenJfrogTokenEnv();
 
     aReleaseApp().promote(new JfrogCredentials());
 
-    expect(writeFileSync).toHaveBeenCalledWith(
-      expect.stringContaining('dist/apps/my-app/.npmrc'.replace(/\//g, sep)),
-      expect.stringContaining(':_authToken=${JFROG_TOKEN}')
-    );
-    expect(writeFileSync.mock.invocationCallOrder[0]).toBeLessThan(
-      (execSync as jest.Mock).mock.invocationCallOrder[0]
-    );
+    expectDistNpmrcWrittenBeforeNpm(writeFileSync);
   });
 
   test('a failed move of release-X.Y fails the run and keeps the staging tag', () => {

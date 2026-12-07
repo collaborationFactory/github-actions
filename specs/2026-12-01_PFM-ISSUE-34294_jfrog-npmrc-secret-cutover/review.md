@@ -134,3 +134,85 @@ advisory and the lockfile README still say the E404 is always masked, and the RE
 `JFROG_URL` secret. A developer reads that text while debugging exactly this E404, and it is wrong for
 every caller that switches to `JFROG_TOKEN`. Qualify both as "masked as `***` when the registry comes from
 the `DOT_NPMRC` secret".
+
+## Iteration 2 — 2026-12-04
+
+*Reviewed `origin/master...HEAD` (25 files) against `plan.md`. Agents: plan-conformance, correctness,
+craft, test, security; plan-conformance and security returned nothing. 4 findings kept, 0 dropped in
+verification, 0 merged.*
+
+### [2.1] 💡 writeNPMRCInDist now runs on the promote and delete paths but still logs "Publishing as JFrog user"
+
+- [x] Resolved — reworded the token-mode log line in writeNPMRCInDist to "Authenticating as JFrog user … with JFROG_TOKEN", which holds on the publish, promote and delete paths alike.
+
+**Agent(s):** craft
+
+**File(s):**
+- [nx-project.ts:249](/tools/scripts/artifacts/nx-project.ts#L249)
+- [nx-project.ts:391](/tools/scripts/artifacts/nx-project.ts#L391)
+
+**Reference(s):**
+- [nx-project.ts:305](/tools/scripts/artifacts/nx-project.ts#L305)
+
+`deleteArtifact` and `promote` now always call `writeNPMRCInDist`, and `deleteSnapshots` calls
+`deleteArtifact` once per snapshot. A promote or a snapshot cleanup therefore prints "Publishing as JFrog
+user …" once per project or per snapshot, even though nothing is published. Reword the line to describe
+authentication (for example "Authenticating as JFrog user … with JFROG_TOKEN"), or move it into the
+publish path.
+
+### [2.2] 💡 The three new dist-.npmrc tests copy the same credential setup and call-order assertion
+
+- [x] Resolved — added file-level givenJfrogTokenEnv(url?) and expectDistNpmrcWrittenBeforeNpm(writeFileSync) helpers; the three dist-.npmrc tests and the token test use them.
+
+**Agent(s):** craft
+
+**File(s):**
+- [nx-project.test.ts:262](/tools/scripts/artifacts/nx-project.test.ts#L262)
+- [nx-project.test.ts:285](/tools/scripts/artifacts/nx-project.test.ts#L285)
+- [nx-project.test.ts:350](/tools/scripts/artifacts/nx-project.test.ts#L350)
+
+**Reference(s):**
+- [nx-project.test.ts:129](/tools/scripts/artifacts/nx-project.test.ts#L129)
+
+Each of the three new tests sets the same three `process.env.JFROG_*` values and repeats the same
+"`.npmrc` written before the first `execSync`" assertion. The existing token test already holds a fourth
+copy of the setup. A file-level `givenJfrogTokenEnv()` and `expectDistNpmrcWrittenBeforeNpm(writeFileSync)`,
+in the style of the existing `anApp`/`npmShowFails` helpers, would leave each test showing only its
+scenario.
+
+### [2.3] 💡 The "rebuild removed it" deleteArtifact test cannot fail differently from the "overwrites an existing" one
+
+- [ ] Resolved
+
+**Agent(s):** test
+
+**File(s):**
+- [nx-project.test.ts:256](/tools/scripts/artifacts/nx-project.test.ts#L256)
+- [nx-project.test.ts:260](/tools/scripts/artifacts/nx-project.test.ts#L260)
+- [nx-project.test.ts:283](/tools/scripts/artifacts/nx-project.test.ts#L283)
+
+**Reference(s):**
+- [nx-project.ts:321](/tools/scripts/artifacts/nx-project.ts#L321)
+
+The [1.1] fix removed the only `existsSync` check on the `.npmrc` path, so the first test's mock (the
+`.npmrc` is absent, everything else exists) no longer selects a different code path. Both tests now run
+the same code and make the same assertions. Delete the first test, or turn it into a test of the case the
+code still separates: the `distMissing` branch, where the dist directory is absent. That branch has no
+test.
+
+### [2.4] 💡 The mode tests use GNU-only `stat -c`, so they fail on macOS instead of being skipped
+
+- [x] Resolved — added a file_mode() helper to the bats file that falls back from GNU `stat -c %a` to BSD `stat -f %Lp`; both mode tests use it.
+
+**Agent(s):** correctness
+
+**File(s):**
+- [write-npmrc.bats:43](/.github/actions/use-npmrc/write-npmrc.bats#L43)
+- [write-npmrc.bats:55](/.github/actions/use-npmrc/write-npmrc.bats#L55)
+
+**Reference(s):**
+- [lib.sh:123](/tools/scripts/lockfile/lib.sh#L123)
+
+The two chmod tests skip only on MINGW/MSYS. BSD `stat` on macOS has no `-c` option, so the command
+substitution is empty and both tests fail even though the mode is correct. `lib.sh` treats macOS as a
+supported developer platform. Fall back to `stat -f %Lp` when `stat -c` fails, or skip on `Darwin` as well.

@@ -302,7 +302,7 @@ export class NxProject {
           JfrogCredentials.TOKEN_PLACEHOLDER
         }`;
       console.log(
-        `Publishing as JFrog user ${jfrogCredentials.user} with JFROG_TOKEN`
+        `Authenticating as JFrog user ${jfrogCredentials.user} with JFROG_TOKEN`
       );
     } else {
       this.npmrcContent = `${scope}:registry=${jfrogCredentials.url} \n`;
