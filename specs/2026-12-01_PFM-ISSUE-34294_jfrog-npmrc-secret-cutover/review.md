@@ -259,3 +259,67 @@ job-summary advisory and the `write-npmrc.sh` comment. The npm version table in 
 reads "**`E404`**, masked as `***`" with no condition. Someone debugging this E404 with the generated
 `~/.npmrc` expects a masked URL they will not see. Add the same "(when from `DOT_NPMRC`)" condition to
 the table cell.
+
+## Iteration 4 — 2026-12-07
+
+*Reviewed `origin/master...HEAD` (25 files) against `plan.md`. Agents: plan-conformance, correctness,
+craft, test, security; plan-conformance, correctness and security returned nothing. 3 findings kept,
+0 dropped in verification, 0 merged.*
+
+### [4.1] 💡 The PR-snapshot path writes the dist .npmrc twice in a row and logs "Authenticating as JFrog user" twice
+
+- [ ] Resolved
+
+**Agent(s):** craft
+
+**File(s):**
+- [nx-project.ts:247](/tools/scripts/artifacts/nx-project.ts#L247)
+- [artifacts-handler.ts:177](/tools/scripts/artifacts/artifacts-handler.ts#L177)
+
+**Reference(s):**
+- [artifacts-handler.ts:170](/tools/scripts/artifacts/artifacts-handler.ts#L170)
+
+`deleteArtifact` now always writes the dist `.npmrc` itself. In `buildAndPublishProjects`, the handler
+has already written the same file a few lines earlier, so every PR-snapshot project writes it twice and
+logs the authentication and "wrote .npmrc to:" lines twice. Either keep the handler's write only for
+the publish step and let `deleteArtifact` handle the write before the lookup, or add a short comment
+that the second write is deliberate.
+
+### [4.2] 💡 deleteArtifact logs "created it" about a directory that only writeNPMRCInDist creates, as a side effect
+
+- [ ] Resolved
+
+**Agent(s):** craft
+
+**File(s):**
+- [nx-project.ts:244](/tools/scripts/artifacts/nx-project.ts#L244)
+- [nx-project.ts:250](/tools/scripts/artifacts/nx-project.ts#L250)
+
+**Reference(s):**
+- [nx-project.ts:320](/tools/scripts/artifacts/nx-project.ts#L320)
+
+`deleteArtifact` records `distMissing` and then logs that the directory was "created", but nothing in
+`deleteArtifact` creates it. The `mkdirSync` inside `writeNPMRCInDist` does. The package.json
+generation in the `distMissing` branch depends on that hidden side effect too. Create the directory
+explicitly in `deleteArtifact`, or extend the comment to say that `writeNPMRCInDist` creates it.
+
+### [4.3] 💡 The missing-dist test does not check the lookup's cwd, so the now-unconditional `cwd` is not tested
+
+- [ ] Resolved
+
+**Agent(s):** test
+
+**File(s):**
+- [nx-project.ts:197](/tools/scripts/artifacts/nx-project.ts#L197)
+- [nx-project.test.ts:271](/tools/scripts/artifacts/nx-project.test.ts#L271)
+- [nx-project.test.ts:286](/tools/scripts/artifacts/nx-project.test.ts#L286)
+
+**Reference(s):**
+- [nx-project.test.ts:216](/tools/scripts/artifacts/nx-project.test.ts#L216)
+
+The removed `existsSync` guard behaved differently only when the dist directory was absent, and the new
+missing-dist test sets up exactly that case. But it asserts only the `writeFileSync` calls and their
+order, never `execSync.mock.calls[0][1].cwd`. The only `cwd` assertion (line 216) runs with `existsSync`
+mocked to `true`, so it passes either way. If the conditional spread came back, `npm show` would run
+from the repo root without the dist `.npmrc` and this test would still pass. Add
+`expect((execSync as jest.Mock).mock.calls[0][1].cwd).toContain(distDir)`.
