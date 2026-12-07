@@ -194,9 +194,7 @@ export class NxProject {
         `npm show ${pkg} --json --registry=${registry}`,
         {
           // The dist .npmrc carries the credentials for the registry above.
-          ...(fs.existsSync(pathToProjectInDist)
-            ? { cwd: pathToProjectInDist }
-            : {}),
+          cwd: pathToProjectInDist,
           stdio: ['ignore', 'pipe', 'pipe'],
         }
       ).toString();

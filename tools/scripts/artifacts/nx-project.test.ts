@@ -268,11 +268,11 @@ describe('NxProject.deleteArtifact', () => {
     expect(exit).toHaveBeenCalledWith(1);
   });
 
-  test('writes the dist .npmrc before the lookup when a rebuild removed it from an existing dist directory', async () => {
-    // the release flow's failure cleanup: dist/ exists, but nx replaced the project's directory
+  test('writes the dist .npmrc and generates a package.json before the lookup when the dist directory is missing', async () => {
+    const distDir = 'dist/apps/my-app'.replace(/\//g, sep);
     jest
       .spyOn(fs, 'existsSync')
-      .mockImplementation((p) => !String(p).endsWith('.npmrc'));
+      .mockImplementation((p) => !String(p).endsWith(distDir));
     const writeFileSync = jest.spyOn(fs, 'writeFileSync').mockReturnValue();
     givenJfrogTokenEnv();
     (execSync as jest.Mock).mockReturnValue(
@@ -284,6 +284,19 @@ describe('NxProject.deleteArtifact', () => {
     await anApp().deleteArtifact(version, new JfrogCredentials());
 
     expectDistNpmrcWrittenBeforeNpm(writeFileSync);
+    const packageJsonWrite = writeFileSync.mock.calls.findIndex(([p]) =>
+      String(p).endsWith(`${distDir}${sep}package.json`)
+    );
+    expect(packageJsonWrite).toBeGreaterThanOrEqual(0);
+    expect(
+      JSON.parse(String(writeFileSync.mock.calls[packageJsonWrite][1]))
+    ).toMatchObject({
+      name: '@cplace-next/my-app',
+      version: '0.0.0-my-branch-46',
+    });
+    expect(
+      writeFileSync.mock.invocationCallOrder[packageJsonWrite]
+    ).toBeLessThan((execSync as jest.Mock).mock.invocationCallOrder[0]);
   });
 
   test('overwrites an existing dist .npmrc before the lookup', async () => {

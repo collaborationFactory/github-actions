@@ -182,7 +182,7 @@ scenario.
 
 ### [2.3] 💡 The "rebuild removed it" deleteArtifact test cannot fail differently from the "overwrites an existing" one
 
-- [ ] Resolved
+- [x] Resolved — replaced the duplicate test with a distMissing test: with the project's dist directory absent, it asserts that the dist .npmrc and a generated package.json (name, version) are both written before the npm lookup.
 
 **Agent(s):** test
 
@@ -216,3 +216,46 @@ test.
 The two chmod tests skip only on MINGW/MSYS. BSD `stat` on macOS has no `-c` option, so the command
 substitution is empty and both tests fail even though the mode is correct. `lib.sh` treats macOS as a
 supported developer platform. Fall back to `stat -f %Lp` when `stat -c` fails, or skip on `Darwin` as well.
+
+## Iteration 3 — 2026-12-07
+
+*Reviewed `origin/master...HEAD` (25 files) against `plan.md`. Agents: plan-conformance, correctness,
+craft, best-practices, test, security; plan-conformance, correctness, best-practices, test and security
+returned nothing. 2 findings kept, 0 dropped in verification, 0 merged.*
+
+### [3.1] 💡 packageExists still guards its cwd on the dist directory existing, which deleteArtifact now always creates first
+
+- [x] Resolved — packageExists now passes cwd: pathToProjectInDist unconditionally; the existsSync-guarded spread is gone.
+
+**Agent(s):** craft
+
+**File(s):**
+- [nx-project.ts:249](/tools/scripts/artifacts/nx-project.ts#L249)
+
+**Reference(s):**
+- [nx-project.ts:197](/tools/scripts/artifacts/nx-project.ts#L197)
+
+`deleteArtifact` is the only caller of `packageExists`, and it now calls `writeNPMRCInDist`
+unconditionally before the lookup. `writeNPMRCInDist` creates the dist directory (`mkdirSync`,
+recursive), so the conditional spread at line 197 can no longer take its `{}` branch. A reader is left
+assuming the lookup may still run from the repo root without the dist `.npmrc`, which is exactly the
+anonymous-404 case the new comment at line 247 says is prevented. Pass `{ cwd: pathToProjectInDist }`
+directly, or note that the caller guarantees the directory.
+
+### [3.2] 💡 The "masked as ***" wording was qualified in two places but not in the lockfile README's npm table
+
+- [x] Resolved — the npm 11 row of the README's version table now reads "masked as `***` when from `DOT_NPMRC`".
+
+**Agent(s):** craft
+
+**File(s):**
+- [README.md:19](/tools/scripts/lockfile/README.md#L19)
+
+**Reference(s):**
+- [README.md:66](/tools/scripts/lockfile/README.md#L66)
+
+The [1.7] fix now says the E404 is masked only when the registry comes from `DOT_NPMRC`: line 19, the
+job-summary advisory and the `write-npmrc.sh` comment. The npm version table in the same README still
+reads "**`E404`**, masked as `***`" with no condition. Someone debugging this E404 with the generated
+`~/.npmrc` expects a masked URL they will not see. Add the same "(when from `DOT_NPMRC`)" condition to
+the table cell.

@@ -63,7 +63,7 @@ runner and locally:
 | npm | un-normalized entry, no mitigation | tarball served by |
 | --- | --- | --- |
 | 10.2.4 | installs | the **proxy** — the rewrite keeps its path prefix |
-| 11.3.0 | **`E404`**, masked as `***` | — prefix dropped |
+| 11.3.0 | **`E404`**, masked as `***` when from `DOT_NPMRC` | — prefix dropped |
 
 **Which npm a pipeline gets is decided per branch, and most branches are on the broken one.** The reusable workflows
 pin the node version, and only `release/25.2` is still on the old one:
