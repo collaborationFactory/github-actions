@@ -26,6 +26,10 @@ main() {
   local token="${JFROG_TOKEN:-}" dot_npmrc="${DOT_NPMRC:-}"
 
   umask 077
+  # A pre-existing ~/.npmrc keeps its mode when truncated, so a world-readable
+  # one would hold the credential until the chmod below. Removing it first
+  # makes the write create a new file under the umask.
+  rm -f "${npmrc}"
   if [[ -n "${token}" ]]; then
     if [[ "${token}" =~ [[:space:]] ]]; then
       echo '::error::JFROG_TOKEN contains whitespace; check the repository secret.'
@@ -63,7 +67,7 @@ main() {
   # the proxy, so it is safe to leave in place, and it is removable once
   # the lockfile advisory in use-npmrc stops firing anywhere.
   echo 'replace-registry-host=never' >>"${npmrc}"
-  # umask covers a new file only; a pre-existing ~/.npmrc keeps its mode.
+  # Redundant after the rm above, kept as the explicit guarantee.
   chmod 600 "${npmrc}"
 }
 

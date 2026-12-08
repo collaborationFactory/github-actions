@@ -57,9 +57,8 @@ test('NxProject can provide jfrog Url', async () => {
   expect(nxProject.getJfrogNpmArtifactUrl()).toBe(
     'https://cplace.jfrog.io/artifactory/cplace-npm-local/@cplace-next/test/-/@cplace-next/test-0.0.0.tgz'
   );
-  expect(nxProject.getMarkdownLink()).toBe(
-    '[@cplace-next/test@0.0.0](https://cplace.jfrog.io/artifactory/cplace-npm-local/@cplace-next/test/-/@cplace-next/test-0.0.0.tgz)'
-  );
+  // plain install path since PFM-ISSUE-28695 unlinked the PR snapshot comment
+  expect(nxProject.getMarkdownLink()).toBe('@cplace-next/test@0.0.0');
 });
 
 test('NxProject can get actual folder of project', async () => {
@@ -99,6 +98,8 @@ test('NxProject can find folder in dist', async () => {
   );
 });
 
+// An e2e app without public_api.ts never becomes an NxProject: Utils.getAllNxProjects
+// and getAffectedNxProjects filter it out (Utils.isE2eAppWithPublicApi, utils.test.ts).
 test('e2e app is publishable when public_api.ts exists', async () => {
   jest.spyOn(fs, 'existsSync').mockReturnValue(true);
 
@@ -111,20 +112,6 @@ test('e2e app is publishable when public_api.ts exists', async () => {
   );
 
   expect(nxProject.isPublishable).toBe(true);
-});
-
-test('e2e app is not publishable when public_api.ts does not exist', async () => {
-  jest.spyOn(fs, 'existsSync').mockReturnValue(false);
-
-  const nxProject = new NxProject(
-    'my-app-e2e',
-    NxProjectKind.Application,
-    undefined,
-    undefined,
-    '@cplace-next'
-  );
-
-  expect(nxProject.isPublishable).toBe(false);
 });
 
 test('regular app is always publishable regardless of public_api.ts', async () => {

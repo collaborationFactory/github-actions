@@ -330,6 +330,11 @@ token now drives both files, and no npm configuration is stored as a secret.
    references.
 5. **The token is readable by every step in jobs that run `use-npmrc`, including read-only jobs.** Accepted
    (trade-off 1). The file is `chmod 600`, and runners are ephemeral.
+   - Checked 2026-12-08 (PR #193 review): every job that runs `use-npmrc` is on `ubuntu-latest`, except
+     `fe-sonar` on `inputs.GITHUB_RUNNER` (default `medium`). `medium` is a GitHub-hosted larger runner
+     (org hosted-runners API: 4-core, Ubuntu 22.04), not self-hosted, so it is ephemeral too. Neither of the
+     org's two self-hosted runners carries a `medium` label. The "self-hosted" note in
+     `specs/2026-06-05_node24-workflow-migration/research.md` is wrong on this point.
 
 ## Next Steps
 
