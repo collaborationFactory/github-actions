@@ -174,7 +174,10 @@ export class ArtifactsHandler {
             this.jfrogCredentials.url
           );
           if (this.task === TASK.PR_SNAPSHOT)
-            await project.deleteArtifact(this.currentVersion);
+            await project.deleteArtifact(
+              this.currentVersion,
+              this.jfrogCredentials
+            );
           await project.publish();
         }
       }
@@ -315,7 +318,7 @@ export class ArtifactsHandler {
     console.log(
       `Promote phase: moving ${npmTag} to ${this.calculatedNewVersion}`
     );
-    this.projects.forEach((project) => project.promote());
+    this.projects.forEach((project) => project.promote(this.jfrogCredentials));
     Utils.appendStepSummary(
       `Promote phase: moved \`${npmTag}\` to \`${this.calculatedNewVersion}\``
     );

@@ -288,7 +288,9 @@ test('nextVersion bumps the patch of the previous tag without changing it', () =
 
 test('can create hashed timestamp correctly formatted', () => {
   const timestamp = Utils.getHashedTimestamp();
-  expect(timestamp).toEqual('lccjqzk0-20230101');
+  // the mocked date is local midnight, so its epoch value depends on the timezone
+  const epoch = new Date(2023, 0, 1).getTime().toString(36);
+  expect(timestamp).toEqual(`${epoch}-20230101`);
 });
 
 test('isE2eAppWithPublicApi returns true when e2e app has public_api.ts', () => {

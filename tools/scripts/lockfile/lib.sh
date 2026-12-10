@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Shared constants and helpers for the package-lock.json normalizer and checker.
+# Shared constants and helpers for the package-lock.json normalizer and checker,
+# and for .github/actions/use-npmrc/write-npmrc.sh.
 #
 # This file is sourced, never executed. It deliberately depends on nothing but
 # bash and jq: the scripts that source it exist to repair the lockfile that
@@ -17,6 +18,8 @@
 # plaintext in every JFrog-hosted lockfile entry - and it is NOT the JFROG_URL
 # publish target (`.../artifactory/cplace-npm-local`, see
 # tools/scripts/artifacts/configuration.ts:2), which points somewhere else.
+# It is also the `registry=` that write-npmrc.sh generates into every consumer's
+# ~/.npmrc, so a change here changes where every FE workflow installs from.
 readonly JFROG_NPM_PROXY='https://cplace.jfrog.io/artifactory/api/npm/cplace-npm/'
 
 # Extracts the registry-independent tarball path from a `resolved` URL:

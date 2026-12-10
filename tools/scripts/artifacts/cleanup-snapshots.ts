@@ -52,17 +52,16 @@ export class CleanupSnapshots {
         const dateString = parts[parts.length - 1].substring(0, 6);
         const date = DateTime.fromISO(dateString);
         const now = DateTime.fromISO(new Date().toISOString());
-        const diff = date.diff(now, ['years', 'months']);
+        // Total months: a ['years', 'months'] diff leaves only the remainder
+        // after full years in .months, which kept 12-15 month old snapshots.
+        const ageInMonths = Math.round(
+          Math.abs(date.diff(now, 'months').months)
+        );
         console.log('version with date', date.toISO());
         console.log('now', now.toISO());
-        console.log(
-          'rounded diff in months',
-          Math.round(Math.abs(diff.months))
-        );
+        console.log('rounded diff in months', ageInMonths);
         // all versions older than threshold should be deleted
-        return (
-          Math.round(Math.abs(diff.months)) >= CleanupSnapshots.RELEASE_CADENCE
-        );
+        return ageInMonths >= CleanupSnapshots.RELEASE_CADENCE;
       });
   }
 

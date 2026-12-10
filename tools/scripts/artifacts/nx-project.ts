@@ -170,7 +170,10 @@ export class NxProject {
     console.log('The following snapshots have been found and will be removed');
     console.log(...snapshots);
     for (const snapshot of snapshots) {
-      await this.deleteArtifact(Utils.getVersionFromSnapshotString(snapshot));
+      await this.deleteArtifact(
+        Utils.getVersionFromSnapshotString(snapshot),
+        jfrogCredentials
+      );
     }
   }
 
@@ -191,9 +194,7 @@ export class NxProject {
         `npm show ${pkg} --json --registry=${registry}`,
         {
           // The dist .npmrc carries the credentials for the registry above.
-          ...(fs.existsSync(pathToProjectInDist)
-            ? { cwd: pathToProjectInDist }
-            : {}),
+          cwd: pathToProjectInDist,
           stdio: ['ignore', 'pipe', 'pipe'],
         }
       ).toString();
@@ -235,16 +236,19 @@ export class NxProject {
 
   public async deleteArtifact(
     version: Version,
-    jfrogCredentials: JfrogCredentials = null
+    jfrogCredentials: JfrogCredentials
   ) {
     const scopedPackage = `${this.scope}/${this.name}`;
     try {
       const pathToProjectInDist = this.getPathToProjectInDist();
-      if (!fs.existsSync(pathToProjectInDist) && jfrogCredentials) {
+      const distMissing = !fs.existsSync(pathToProjectInDist);
+      // Written before the lookup, so it is authenticated against JFrog rather
+      // than falling through to an anonymous 404.
+      this.writeNPMRCInDist(jfrogCredentials, this.scope);
+      if (distMissing) {
         console.log(
-          `Path to project in dist does not exist, creating it: ${pathToProjectInDist}`
+          `Path to project in dist did not exist, created it: ${pathToProjectInDist}`
         );
-        this.writeNPMRCInDist(jfrogCredentials, this.scope);
         console.log(
           `Setting version in package.json for ${
             this.name
@@ -256,8 +260,6 @@ export class NxProject {
         );
         console.log(`Generated package.json: ${this.getPrettyPackageJson()}`);
       }
-      // Has to run after the dist .npmrc exists, so the lookup is authenticated
-      // against JFrog rather than falling through to an anonymous 404.
       console.log('Checking if package exists in registry');
       if (!this.packageExists(scopedPackage, version.toString())) {
         console.log(
@@ -298,7 +300,7 @@ export class NxProject {
           JfrogCredentials.TOKEN_PLACEHOLDER
         }`;
       console.log(
-        `Publishing as JFrog user ${jfrogCredentials.user} with JFROG_TOKEN`
+        `Authenticating as JFrog user ${jfrogCredentials.user} with JFROG_TOKEN`
       );
     } else {
       this.npmrcContent = `${scope}:registry=${jfrogCredentials.url} \n`;
@@ -314,11 +316,8 @@ export class NxProject {
         this.npmrcContent +
         `${jfrogCredentials.getJfrogUrlNoHttp()}:email=${jfrogCredentials.user}`;
     }
-    console.log(this.npmrcContent + '\n\n');
     const npmrcPathInDist = this.getNpmrcPathInDist();
-    if (!fs.existsSync(npmrcPathInDist)) {
-      fs.mkdirSync(path.dirname(npmrcPathInDist), { recursive: true });
-    }
+    fs.mkdirSync(path.dirname(npmrcPathInDist), { recursive: true });
     fs.writeFileSync(npmrcPathInDist, this.npmrcContent);
     console.log('wrote .npmrc to:  ' + npmrcPathInDist);
   }
@@ -379,11 +378,15 @@ export class NxProject {
    * that points to it, so release-X.Y may only move once the whole release is
    * published: a failed run then leaves it on the previous version.
    */
-  public promote() {
+  public promote(jfrogCredentials: JfrogCredentials) {
     if (!this.isPublishable) return;
     const scopedPackage = `${this.scope}/${this.name}`;
     const releaseTag = this.version.getNpmTag();
     const options = { cwd: this.getPathToProjectInDist() };
+    // nx rebuilds a published library from its local cache when a later project
+    // depends on it, which replaces the dist directory without the .npmrc. npm
+    // would then see only ~/.npmrc, which does not authenticate JFROG_URL.
+    this.writeNPMRCInDist(jfrogCredentials, this.scope);
     try {
       console.log(
         execSync(

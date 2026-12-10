@@ -12,8 +12,9 @@ on:
         required: true
       JFROG_USER:
         required: true
+      # deprecated, replaced by JFROG_TOKEN; used only when JFROG_TOKEN is not passed
       DOT_NPMRC:
-        required: true
+        required: false
 
 jobs:
   build:
@@ -39,6 +40,7 @@ jobs:
       - name: Use .npmrc
         uses: collaborationFactory/github-actions/.github/actions/use-npmrc@master
         with:
+          jfrog-token: ${{ secrets.JFROG_TOKEN }}
           dot-npmrc: ${{ secrets.DOT_NPMRC }}
 
       - name: Cleanup Snapshot Artifacts

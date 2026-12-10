@@ -25,7 +25,7 @@ jobs:
     with:
       GHA_REF: ${{ github.event.pull_request.head.ref }}
     secrets:
-      DOT_NPMRC: ${{ secrets.DOT_NPMRC }}
+      JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}
 
   build:
     needs: install-deps

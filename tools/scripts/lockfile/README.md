@@ -16,8 +16,9 @@ rewrites the host onto the configured registry and **discards the registry's pat
 | requested | `https://cplace.jfrog.io/update-browserslist-db/-/…` → **404** |
 | correct | `https://cplace.jfrog.io/artifactory/api/npm/cplace-npm/update-browserslist-db/-/…` → 200 |
 
-The failure is hard to read because the broken URL's prefix is the `JFROG_URL` secret, so CI masks it as `***`. That
-is why **every message these scripts print names a package path, never a URL.**
+The failure can be hard to read: when `~/.npmrc` comes from the `DOT_NPMRC` secret, the broken URL's prefix is part
+of that secret, so CI masks it as `***`. That is why **every message these scripts print names a package path, never
+a URL.**
 
 ## Why bash and jq, in a repository that is otherwise TypeScript
 
@@ -53,7 +54,8 @@ replace-registry-host=never
 
 This tells npm to fetch each `resolved` URL **verbatim** rather than rewriting its host onto the configured registry.
 It makes an un-normalized lockfile install on any npm version, so it protects **consumer** repositories too, not just
-this one. JFrog URLs stay authenticated by the secret, so it introduces no dependency on anonymous JFrog access.
+this one. Entries on the proxy stay authenticated by the token in the generated `~/.npmrc`. JFrog entries outside the
+proxy prefix get no credentials.
 
 **The rewrite it disables is broken on npm 11, not on npm 10.** Measured 2026-08-14 with a one-package fixture, on a
 runner and locally:
@@ -61,7 +63,7 @@ runner and locally:
 | npm | un-normalized entry, no mitigation | tarball served by |
 | --- | --- | --- |
 | 10.2.4 | installs | the **proxy** — the rewrite keeps its path prefix |
-| 11.3.0 | **`E404`**, masked as `***` | — prefix dropped |
+| 11.3.0 | **`E404`**, masked as `***` when from `DOT_NPMRC` | — prefix dropped |
 
 **Which npm a pipeline gets is decided per branch, and most branches are on the broken one.** The reusable workflows
 pin the node version, and only `release/25.2` is still on the old one:
