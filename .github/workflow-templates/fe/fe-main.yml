@@ -27,14 +27,14 @@ jobs:
     secrets:
       JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}
 
-  # This job is only needed in case you are using Percy
-  e2e-tests:
+  e2e:
     needs: install-deps
     uses: collaborationFactory/github-actions/.github/workflows/fe-e2e.yml@master
     with:
       GHA_REF: ''
       GHA_BASE: ${{ github.event.before }}
     secrets:
+      # PERCY_TOKEN is optional, and it should only be provided in case you want to use Cypress with Percy
       PERCY_TOKEN: ${{ secrets.PERCY_TOKEN }}
 
   build:

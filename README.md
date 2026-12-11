@@ -66,6 +66,38 @@ Migrate a branch of a consumer repo in **one commit**:
 `fe-tag.yml` and `workflows/fe-release.yml` are **deprecated**: every run of them shows a warning.
 They stay functional for branches that are not migrated yet.
 
+### FE repository layout
+
+Every FE product repository has the same caller files under `.github/workflows/`. Each one is a copy of
+the template of the same name in `.github/workflow-templates/fe/`:
+
+| File                       | Role                                                                                  | Required |
+| -------------------------- | ------------------------------------------------------------------------------------- | -------- |
+| `fe-main.yml`              | `Frontend Main CI`: build, e2e and snapshot on each push to the default branch        | yes      |
+| `fe-pr.yml`                | `Frontend Pull Request CI`: build, code quality, e2e and the `PR Checks` job          | yes      |
+| `fe-pr-snapshot.yml`       | `Frontend Pull Request Snapshot CI`: PR snapshot when the PR has the label `snapshot` | yes      |
+| `fe-pr-close.yml`          | `Frontend Pull Request Close CI`: removes the PR snapshot                             | yes      |
+| `fe-licenses.yml`          | `Frontend Licenses CI`: license check when `package.json` or the lockfile changes     | yes      |
+| `fe-cleanup-snapshots.yml` | `Cleanup Snapshots Action`: deletes old snapshots on a schedule                       | yes      |
+| `fe-release.yml`           | `Frontend Release CI`: the release flow (see above)                                   | yes      |
+| `fe-sonar-scan.yml`        | `Frontend Sonar Scan`: SonarCloud scan of a branch, by dispatch                       | optional |
+| `fe-check-upmerge.yml`     | `Check Upmerge`: daily check for missing upmerges                                     | optional |
+
+Rules:
+
+- **Copy the template.** Keep its file name, workflow `name:` and job ids. Change only what the repository
+  needs, and list each change in the PR. Usual deviations: `RUN_E2E: false` in `fe-release.yml` and no `e2e`
+  job for repos without e2e, the repository's `SONAR_PROPERTIES` (the same value in `fe-pr.yml` and
+  `fe-sonar-scan.yml`), extra jobs in the `needs` of `pr-checks`, and `CUSTOM_LICENSES_JSON` for a repository
+  with a custom licenses list.
+- **`PR Checks`.** The org ruleset requires the check `PR Checks`. Keep the job `pr-checks` with this name in
+  `fe-pr.yml`; it succeeds only when every job in its `needs` succeeded.
+- **Repository-local workflows** (assigners, automation) keep their own names. They are not part of this
+  layout.
+- **Upmerges from release lines that still have the old caller files.** A conflict on a renamed or deleted
+  workflow file is resolved by keeping the state of the target branch (the rename or the deletion). An old
+  release caller that comes back makes `guard` fail in `Frontend Release CI`.
+
 ### Triggers and `force`
 
 | Trigger                  | Branch         | Behavior                                                                                                                    |
