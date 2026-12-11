@@ -1,4 +1,4 @@
-name: Check wether upmerge is necessary on a CRON Schedule
+name: Check whether upmerge is necessary on a CRON Schedule
 
 on:
   workflow_call:
