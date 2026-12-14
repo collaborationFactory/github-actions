@@ -28,7 +28,7 @@ err() { echo "FAIL: $*"; fail=1; }
 while IFS= read -r hit; do
   rel=${hit#"$wf"/}
   base=${rel%%:*}
-  [[ " ${allow[*]} " == *" $base "* ]] || err "legacy secret: $rel"
+  [[ " ${allow[*]-} " == *" $base "* ]] || err "legacy secret: $rel"
 done < <(grep -HnE 'DOT_NPMRC|JFROG_BASE64_TOKEN|GIT_USER' "${files[@]}" || true)
 
 # 2. no old release callers (same pattern as the fe-release-flow guard)
@@ -37,6 +37,9 @@ old=$(grep -lE '^[^#]*github-actions/\.github/workflows/(fe-release|fe-tag)\.yml
 
 # 3. every caller of a github-actions FE reusable has a canonical name
 canonical='fe-main.yml fe-pr.yml fe-pr-snapshot.yml fe-pr-close.yml fe-licenses.yml fe-cleanup-snapshots.yml fe-check-upmerge.yml fe-release.yml fe-sonar-scan.yml'
+# the callers marked "required: yes" in the README's FE repository layout
+required='fe-main.yml fe-pr.yml fe-pr-snapshot.yml fe-pr-close.yml fe-licenses.yml fe-cleanup-snapshots.yml fe-release.yml'
+for r in $required; do [[ -f $wf/$r ]] || err "missing required caller: $r"; done
 while IFS= read -r f; do
   [[ " $canonical " == *" $(basename "$f") "* ]] || err "non-canonical caller name: $(basename "$f")"
 done < <(grep -lE 'collaborationFactory/github-actions/\.github/workflows/fe-' "${files[@]}" || true)
@@ -50,11 +53,23 @@ if ! grep -qE '^\s+name: PR Checks\s*$' "$wf/fe-pr.yml" 2>/dev/null; then
 fi
 callers=()
 for c in $canonical; do [[ -f $wf/$c ]] && callers+=("$wf/$c"); done
-wa=$(grep -lE '^permissions:\s*write-all' "${callers[@]}" || true)
+wa=
+if [[ ${#callers[@]} -gt 0 ]]; then
+  wa=$(grep -lE '^permissions:\s*write-all' "${callers[@]}" || true)
+fi
 [[ -z $wa ]] || err "write-all: $wa"
 
-# 5. syntax (ubuntu-slim is a GitHub-hosted runner label newer than actionlint 1.7.7)
-actionlint -ignore 'label "ubuntu-slim" is unknown' "${files[@]}" || err "actionlint"
+# 5. syntax (ubuntu-slim is a GitHub-hosted runner label newer than actionlint 1.7.7).
+# Canonical callers must lint clean; findings in repo-local workflows, which the rollout leaves as they are, are warnings.
+lint=(actionlint -ignore 'label "ubuntu-slim" is unknown')
+local_files=()
+for f in "${files[@]}"; do [[ " $canonical " == *" $(basename "$f") "* ]] || local_files+=("$f"); done
+if [[ ${#callers[@]} -gt 0 ]]; then
+  "${lint[@]}" "${callers[@]}" || err "actionlint"
+fi
+if [[ ${#local_files[@]} -gt 0 ]]; then
+  "${lint[@]}" "${local_files[@]}" || echo "WARN: actionlint findings in repo-local workflows (not a failure)"
+fi
 
 if [[ $fail -ne 0 ]]; then
   exit 1
