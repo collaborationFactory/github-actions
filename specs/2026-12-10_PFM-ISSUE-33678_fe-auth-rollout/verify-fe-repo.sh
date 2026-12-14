@@ -44,15 +44,17 @@ if ! { [[ -f $wf/fe-release.yml ]] && grep -q 'fe-release-flow.yml@' "$wf/fe-rel
   err "fe-release.yml does not call fe-release-flow"
 fi
 
-# 4. required check and permissions
+# 4. required check and permissions (canonical callers only: repo-local workflows keep their permissions)
 if ! grep -qE '^\s+name: PR Checks\s*$' "$wf/fe-pr.yml" 2>/dev/null; then
   err "fe-pr.yml has no job named 'PR Checks'"
 fi
-wa=$(grep -lE '^permissions:\s*write-all' "${files[@]}" || true)
+callers=()
+for c in $canonical; do [[ -f $wf/$c ]] && callers+=("$wf/$c"); done
+wa=$(grep -lE '^permissions:\s*write-all' "${callers[@]}" || true)
 [[ -z $wa ]] || err "write-all: $wa"
 
-# 5. syntax
-actionlint "${files[@]}" || err "actionlint"
+# 5. syntax (ubuntu-slim is a GitHub-hosted runner label newer than actionlint 1.7.7)
+actionlint -ignore 'label "ubuntu-slim" is unknown' "${files[@]}" || err "actionlint"
 
 if [[ $fail -ne 0 ]]; then
   exit 1
