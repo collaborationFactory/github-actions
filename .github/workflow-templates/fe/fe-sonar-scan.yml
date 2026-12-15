@@ -1,0 +1,17 @@
+name: 'Frontend Sonar Scan'
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  code-quality:
+    uses: collaborationFactory/github-actions/.github/workflows/fe-sonar.yml@master
+    with:
+      # The same value as SONAR_PROPERTIES of the code-quality job in fe-pr.yml.
+      SONAR_PROPERTIES: |
+        sonar.exclusions=**/*.spec.ts,**/*e2e/**
+    secrets:
+      SONAR_CLOUD_TOKEN: ${{ secrets.SONAR_CLOUD_TOKEN }}
+      JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}

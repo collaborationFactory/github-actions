@@ -1,4 +1,4 @@
-name: Frontend Install Dependencies Workflow
+name: Frontend Licenses Workflow
 
 on:
   workflow_call:

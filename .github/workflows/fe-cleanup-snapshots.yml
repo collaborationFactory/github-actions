@@ -2,6 +2,11 @@ name: Cleanup Snapshot Artifacts on a CRON Schedule
 
 on:
   workflow_call:
+    inputs:
+      GHA_REF:
+        type: string
+        required: false
+        default: ''
     secrets:
       JFROG_TOKEN:
         required: false

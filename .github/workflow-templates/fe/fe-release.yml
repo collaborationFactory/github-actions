@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - 'release/*'
+      # - '!release/*-beta' # only for repos with beta release lines that must not be released
   workflow_dispatch:
     inputs:
       force:
