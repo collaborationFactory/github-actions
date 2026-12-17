@@ -48,7 +48,8 @@ record the technical-user inventory. Release branches are never edited.
   - the deviations recorded in this plan's per-repo table, and none beyond them
   - repo-local workflows kept as they are
 - No default branch of the 15 repos references `DOT_NPMRC`, `JFROG_BASE64_TOKEN`, `GIT_USER` or `GIT_USER_TOKEN`
-  anywhere under `.github/`.
+  anywhere under `.github/`. cplace-fe storybook's `DOT_NPMRC_CONTENT` env var (Phase 7) is not the secret and
+  stays.
 - Every PR caller keeps a job named `PR Checks`.
 - Secrets that no branch uses are deleted. `inventory.md` lists every identity and every remaining legacy secret
   with its "deletable when" condition.
@@ -375,7 +376,7 @@ err() { echo "FAIL: $*"; fail=1; }
 while IFS= read -r hit; do
   file=${hit%%:*}; base=$(basename "$file")
   [[ " ${allow[*]} " == *" $base "* ]] || err "legacy secret: $hit"
-done < <(grep -nE 'DOT_NPMRC|JFROG_BASE64_TOKEN|GIT_USER' "$wf"/*.y*ml 2>/dev/null || true)
+done < <(grep -nE '\bDOT_NPMRC\b|JFROG_BASE64_TOKEN|GIT_USER' "$wf"/*.y*ml 2>/dev/null || true)
 
 # 2. no old release callers (same pattern as the fe-release-flow guard)
 old=$(grep -lE '^[^#]*github-actions/\.github/workflows/(fe-release|fe-tag)\.yml@' "$wf"/*.y*ml 2>/dev/null || true)
@@ -408,13 +409,13 @@ actionlint "$wf"/*.y*ml || err "actionlint"
 - [x] Reusables lint clean: `actionlint .github/workflows/fe-*.yml`
 - [x] No template passes `GHA_REF`/`GHA_BASE` to code-quality: `grep -n -A4 'fe-code-quality.yml' .github/workflow-templates/fe/fe-pr.yml | grep -c GHA_` = 0
 - [x] No template references a deprecated secret: `grep -rnE 'DOT_NPMRC|JFROG_BASE64_TOKEN|GIT_USER' .github/workflow-templates/fe/` is empty
-- [ ] The script lints clean: `shellcheck specs/2026-12-10_PFM-ISSUE-33678_fe-auth-rollout/verify-fe-repo.sh`
+- [x] The script lints clean: `shellcheck specs/2026-12-10_PFM-ISSUE-33678_fe-auth-rollout/verify-fe-repo.sh`
 - [x] The script fails on an unmigrated repo and lists its legacy secrets, old callers and `write-all`: `verify-fe-repo.sh ../cplace-remote-filesystem-fe` (checkout at `origin/master`) exits 1
 - [x] The existing bats suites pass locally: `bats tools/scripts/lockfile/ .github/actions/use-npmrc/` (86/86). `npm test`
       is left to the PR's `pr-checks.yml`: locally on Windows 6 jest tests fail on `\` path separators, unrelated to
       this change
-- [ ] The Phase 2 pilot draft PR, built from these templates, has a green `Frontend Pull Request CI` (see Phase 2 item 2) before this PR is marked ready
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 1 complete. Summary: FE templates fixed, fe-sonar-scan template and README layout section added, verify-fe-repo.sh written; the pilot draft PR runs green on them. Please review the template PR and reply 'yes' to continue to Phase 2." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
+- [x] The Phase 2 pilot draft PR, built from these templates, has a green `Frontend Pull Request CI` (see Phase 2 item 2) before this PR is marked ready
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 1 complete. Summary: FE templates fixed, fe-sonar-scan template and README layout section added, verify-fe-repo.sh written; the pilot draft PR runs green on them. Please review the template PR and reply 'yes' to continue to Phase 2." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
 - [ ] Read the rendered README section on the PR: the file table and the upmerge rule are understandable without
@@ -449,8 +450,8 @@ Comment on #77 that it is superseded on the release callers.
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] `verify-fe-repo.sh ../cplace-remote-filesystem-fe` exits 0 on the PR branch
-- [ ] Pre-merge runs green, with no `use-npmrc` deprecation strings (recipe step 10): PR CI incl. `PR Checks`, PR snapshot (label `snapshot`), licenses and close via the test PR
+- [x] `verify-fe-repo.sh ../cplace-remote-filesystem-fe` exits 0 on the PR branch
+- [x] Pre-merge runs green, with no `use-npmrc` deprecation strings (recipe step 10): PR CI incl. `PR Checks`, PR snapshot (label `snapshot`), licenses and close via the test PR
 - [ ] Post-merge: `Frontend Main CI` green with snapshot published; forced `fe-release.yml` dispatch on `master` green, with `guard` passing and a default-line snapshot published; `fe-sonar-scan.yml` dispatch green
 - [ ] `rollout-log.md` holds the PR, the run links and the e2e duration of the forced run
 - [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 2 complete. Summary: remote-filesystem-fe migrated and verified on every caller type; forced release dispatch took <duration>. Please review and reply 'yes' to continue to Phase 3." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
@@ -584,7 +585,10 @@ None.
 
 ### Overview
 Bring cplace-fe's set C to the canonical names, with its documented extras. Its direct `DOT_NPMRC` consumers stay
-for Phase 7 and are passed to the script with `--allow`.
+for Phase 7 and are passed to the script with `--allow`. The same PR brings the workflow templates of the
+`create-cplace-workspace` generator to the github-actions templates.
+
+**Research**: See [Additional Research: cplace-fe workspace generator templates](./research.md#additional-research-cplace-fe-workspace-generator-templates)
 
 ### Changes Required:
 
@@ -606,16 +610,42 @@ for Phase 7 and are passed to the script with `--allow`.
 
 - Fix references to renamed files: `.github/workflows/README.md`, any `workflow_run`, and `tools/` or docs that
   name the files (recipe step 7).
-- All other workflows are untouched in this PR.
+- All other workflows are untouched in this PR. The workspace generator templates change as item 3.
 
 #### 2. Coordination
 Comment on #2863 and the open workflow PRs (recipe step 1) before opening the PR. They rebase after the merge.
 
+#### 3. Workspace generator templates
+**File**: `cplace-fe: libs/create-cplace-workspace/src/lib/templates/build/*.template.yml`
+**Changes**:
+- `build.ts:20-25` copies every file of this folder to `.github/workflows/` and drops `.template` from the name;
+  `utils/templates.ts:17,29` replaces `.template.` with `.` in the content and `<release-branch>` with
+  `getCplaceReleaseBranch()` (`master` on `main`). The templates are still on the old setup (`DOT_NPMRC`,
+  `JFROG_BASE64_TOKEN`, `GIT_USER*`, `write-all`, `fe-tag.yml`, the deprecated `fe-release` reusable).
+- Each of the 7 roles (`fe-main`, `fe-pr`, `fe-pr-snapshot`, `fe-pr-close`, `fe-licenses`, `fe-cleanup-snapshots`,
+  `fe-release`) becomes the github-actions template `.github/workflow-templates/fe/<role>.yml` verbatim, with every
+  `@master` replaced by `@<release-branch>`: the 4-key permissions, `JFROG_TOKEN` only, `fe-release-flow`, job ids
+  and comments. `CUSTOM_LICENSES_JSON` stays commented; the generator creates no `custom-licenses/` file.
+- Delete `fe-tag-pushed.template.yml`.
+- `fe-sonar-scan` and `fe-check-upmerge` are not added: optional roles, and a new workspace has no Sonar project and
+  no upmerge opt-in.
+- `build.ts` and `cplace-workspace.spec.ts` are unchanged; the spec (`:152-161`) loops over the folder.
+- Only `main` changes; the generators on `release/*` keep their old templates.
+- Name the generator change in the deviations line of the PR description.
+
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] `verify-fe-repo.sh ../cplace-fe --allow pull_request_visual_regression.yaml --allow pull_request_visual_regression_cf_frontend_sdk.yaml --allow pull_request_visual_regression_cf_platform_lib.yaml --allow pull_request_visual_regression_helles_ui.yaml --allow xray-scan.yml --allow pull_request_windows.yaml --allow devkit-test-template.yaml --allow deploy_storybook.yaml` exits 0 on the PR branch, and the allow list names only files that Phase 7 changes
+- [ ] `verify-fe-repo.sh ../cplace-fe --allow pull_request_visual_regression.yaml --allow pull_request_visual_regression_cf_frontend_sdk.yaml --allow pull_request_visual_regression_cf_platform_lib.yaml --allow pull_request_visual_regression_helles_ui.yaml --allow xray-scan.yml --allow pull_request_windows.yaml --allow devkit-test-template.yaml --allow deploy_storybook.yaml --allow pull_request_devkit_branch_off.yaml --allow pull_request_devkit_foundation.yaml --allow pull_request_devkit_info.yaml --allow pull_request_devkit_integrate.yaml --allow pull_request_devkit_local_snapshot.yaml --allow pull_request_devkit_migrate.yaml` exits 0 on the PR branch, and the allow list names only files that Phase 7 changes
 - [ ] `grep -c "pusher.name" .github/workflows/fe-release.yml` = 0
+- [ ] The generator templates match the github-actions templates: for each of the 7 roles,
+      `diff <(sed 's/@master/@<release-branch>/g' <github-actions>/.github/workflow-templates/fe/<role>.yml) libs/create-cplace-workspace/src/lib/templates/build/<role>.template.yml`
+      is empty, and `fe-tag-pushed.template.yml` does not exist
+- [ ] No generator template uses a legacy secret, an old release caller or `write-all`:
+      `git grep -nE 'DOT_NPMRC|JFROG_BASE64_TOKEN|GIT_USER|fe-tag\.yml@|fe-release\.template\.yml|write-all' -- libs/create-cplace-workspace/src/lib/templates/build` is empty
+- [ ] The generator templates lint clean with the marker replaced in a scratch copy:
+      `tmp=$(mktemp -d) && mkdir -p "$tmp/.github/workflows" && for f in libs/create-cplace-workspace/src/lib/templates/build/*.template.yml; do sed 's/<release-branch>/master/g' "$f" > "$tmp/.github/workflows/$(basename "${f/.template/}")"; done && actionlint "$tmp"/.github/workflows/*.yml`
+- [ ] `npx nx test create-cplace-workspace` is green, including `should have frontend build`
 - [ ] Pre-merge runs green per recipe step 10, including `repo-checks` and `a11y-report`
 - [ ] Post-merge: `Frontend Main CI` green with snapshot; forced `fe-release.yml` dispatch on `main` green; `fe-sonar-scan.yml` dispatch green; the next daily `Check Upmerge` green
 - [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 6 complete. Summary: cplace-fe on the canonical set with its extras; forced release dispatch took <duration>. Please review and reply 'yes' to continue to Phase 7." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
@@ -739,7 +769,8 @@ passes.
 - the identities table from research §6, updated: cplace-e2e's new identity, and deleted secrets marked
 
 #### 3. Final grep
-For each of the 15 repos: `git fetch origin && git grep -nE 'DOT_NPMRC|JFROG_BASE64_TOKEN|GIT_USER' origin/<default> -- .github`.
+For each of the 15 repos: `git fetch origin && git grep -nE '\bDOT_NPMRC\b|JFROG_BASE64_TOKEN|GIT_USER' origin/<default> -- .github`.
+The word boundary keeps cplace-fe storybook's `DOT_NPMRC_CONTENT` env var (Phase 7) out of the result.
 Record the results in `rollout-log.md`.
 
 #### 4. Final PR

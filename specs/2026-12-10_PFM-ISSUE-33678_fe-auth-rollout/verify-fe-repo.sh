@@ -29,7 +29,7 @@ while IFS= read -r hit; do
   rel=${hit#"$wf"/}
   base=${rel%%:*}
   [[ " ${allow[*]-} " == *" $base "* ]] || err "legacy secret: $rel"
-done < <(grep -HnE 'DOT_NPMRC|JFROG_BASE64_TOKEN|GIT_USER' "${files[@]}" || true)
+done < <(grep -HnE '\bDOT_NPMRC\b|JFROG_BASE64_TOKEN|GIT_USER' "${files[@]}" || true)
 
 # 2. no old release callers (same pattern as the fe-release-flow guard)
 old=$(grep -lE '^[^#]*github-actions/\.github/workflows/(fe-release|fe-tag)\.yml@' "${files[@]}" || true)
