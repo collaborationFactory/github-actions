@@ -452,9 +452,9 @@ Comment on #77 that it is superseded on the release callers.
 #### Automated Verification:
 - [x] `verify-fe-repo.sh ../cplace-remote-filesystem-fe` exits 0 on the PR branch
 - [x] Pre-merge runs green, with no `use-npmrc` deprecation strings (recipe step 10): PR CI incl. `PR Checks`, PR snapshot (label `snapshot`), licenses and close via the test PR
-- [ ] Post-merge: `Frontend Main CI` green with snapshot published; forced `fe-release.yml` dispatch on `master` green, with `guard` passing and a default-line snapshot published; `fe-sonar-scan.yml` dispatch green
-- [ ] `rollout-log.md` holds the PR, the run links and the e2e duration of the forced run
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 2 complete. Summary: remote-filesystem-fe migrated and verified on every caller type; forced release dispatch took <duration>. Please review and reply 'yes' to continue to Phase 3." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
+- [x] Post-merge: `Frontend Main CI` green with snapshot published; forced `fe-release.yml` dispatch on `master` green, with `guard` passing and a default-line snapshot published; `fe-sonar-scan.yml` dispatch green (the dispatch failed only on the `master` quality gate, 4 pre-existing maintainability issues in `libs/cf-sharepoint-lib`; accepted by the user 2026-12-18, see rollout-log.md)
+- [x] `rollout-log.md` holds the PR, the run links and the e2e duration of the forced run
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 2 complete. Summary: remote-filesystem-fe migrated and verified on every caller type; forced release dispatch took <duration>. Please review and reply 'yes' to continue to Phase 3." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
 - [ ] In the forced release run, the `snapshot`/`release` job log shows the publishing identity
@@ -496,12 +496,12 @@ Delete `DOT_NPMRC_TEST` once the unused-secret check is empty:
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] `verify-fe-repo.sh ../cplace-project-planning-fe` exits 0 on the PR branch (covers `bryntum-update.yml`)
-- [ ] Pre-merge runs green per recipe step 10
-- [ ] `bryntum-update.yml` dispatched on the PR branch (`gh workflow run bryntum-update.yml --ref <branch>`, if it has `workflow_dispatch`; otherwise after the merge on `master`) gets through `npm view @bryntum/gantt` without E401/E403
-- [ ] Post-merge runs green per recipe step 11; the forced-run e2e duration is recorded
-- [ ] `gh secret list -R collaborationFactory/cplace-project-planning-fe` no longer lists `DOT_NPMRC_TEST`
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 3 complete. Summary: project-planning-fe migrated (incl. Bryntum update and cleanup caller), DOT_NPMRC_TEST deleted. Please review and reply 'yes' to continue to Phase 4." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
+- [x] `verify-fe-repo.sh ../cplace-project-planning-fe` exits 0 on the PR branch (covers `bryntum-update.yml`)
+- [x] Pre-merge runs green per recipe step 10 (test PR into `master`, not the migration branch, per the pilot; see rollout-log.md)
+- [x] `bryntum-update.yml` dispatched on the PR branch (`gh workflow run bryntum-update.yml --ref <branch>`, if it has `workflow_dispatch`; otherwise after the merge on `master`) gets through `npm view @bryntum/gantt` without E401/E403
+- [x] Post-merge runs green per recipe step 11; the forced-run e2e duration is recorded (about 20 min; see rollout-log.md)
+- [x] `gh secret list -R collaborationFactory/cplace-project-planning-fe` no longer lists `DOT_NPMRC_TEST`
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 3 complete. Summary: project-planning-fe migrated (incl. Bryntum update and cleanup caller), DOT_NPMRC_TEST deleted. Please review and reply 'yes' to continue to Phase 4." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
 None.
@@ -531,10 +531,12 @@ merges, in the order of the table.
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] `verify-fe-repo.sh` exits 0 on each of the 8 PR branches
-- [ ] Pre- and post-merge runs green per recipe steps 10–11 for each repo, recorded in `rollout-log.md`
-- [ ] paw: after the merge, the next daily `Check Upmerge` run on `master` is green
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 4 complete. Summary: 8 set-A repos migrated and verified; owner answers: <list>. Please review and reply 'yes' to continue to Phase 5." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
+- [x] `verify-fe-repo.sh` exits 0 on each of the 8 PR branches
+- [ ] Pre- and post-merge runs green per recipe steps 10–11 for each repo, recorded in `rollout-log.md` (step 10
+      done for toolbar, trees and citizen-ai only; skipped for the other 5 by the user, 2026-12-18, see
+      rollout-log.md)
+- [x] paw: after the merge, the next daily `Check Upmerge` run on `master` is green (50521002664, 2026-12-19)
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 4 complete. Summary: 8 set-A repos migrated and verified; owner answers: <list>. Please review and reply 'yes' to continue to Phase 5." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
 None.
@@ -569,12 +571,14 @@ Rename sets B and D to the canonical names. loomeo also gets licenses and cleanu
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] `verify-fe-repo.sh` exits 0 on each of the 3 PR branches
-- [ ] No old file name remains in each repo: `git ls-files .github/workflows | grep -E '/(push_|pr_|cron_|licenses\.yml|tag_pushed|main\.yml|pr\.yml|pr-|release\.yml)'` is empty
-- [ ] Pre- and post-merge runs green per recipe steps 10–11 for each repo
-- [ ] loomeo: the test PR's `Frontend Licenses CI` run is green (new role)
-- [ ] office-reports, workflow: the next daily `Check Upmerge` run on `master` is green
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 5 complete. Summary: office-reports-fe, workflow-fe and loomeo-fe renamed to the canonical set and verified. Please review and reply 'yes' to continue to Phase 6." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
+- [x] `verify-fe-repo.sh` exits 0 on each of the 3 PR branches
+- [x] No old file name remains in each repo: `git ls-files .github/workflows | grep -E '/(push_|pr_|cron_|licenses\.yml|tag_pushed|main\.yml|pr\.yml|pr-|release\.yml)'` is empty
+- [ ] Pre- and post-merge runs green per recipe steps 10–11 for each repo (step 10 skipped by the user,
+      2026-12-18, see rollout-log.md)
+- [ ] loomeo: the test PR's `Frontend Licenses CI` run is green (new role) — skipped with step 10 (the user,
+      2026-12-18); the role first runs on loomeo's next PR that changes `package.json`
+- [x] office-reports, workflow: the next daily `Check Upmerge` run on `master` is green (50521591962, 50521755152, 2026-12-19)
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 5 complete. Summary: office-reports-fe, workflow-fe and loomeo-fe renamed to the canonical set and verified. Please review and reply 'yes' to continue to Phase 6." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
 None.
@@ -636,22 +640,22 @@ Comment on #2863 and the open workflow PRs (recipe step 1) before opening the PR
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] `verify-fe-repo.sh ../cplace-fe --allow pull_request_visual_regression.yaml --allow pull_request_visual_regression_cf_frontend_sdk.yaml --allow pull_request_visual_regression_cf_platform_lib.yaml --allow pull_request_visual_regression_helles_ui.yaml --allow xray-scan.yml --allow pull_request_windows.yaml --allow devkit-test-template.yaml --allow deploy_storybook.yaml --allow pull_request_devkit_branch_off.yaml --allow pull_request_devkit_foundation.yaml --allow pull_request_devkit_info.yaml --allow pull_request_devkit_integrate.yaml --allow pull_request_devkit_local_snapshot.yaml --allow pull_request_devkit_migrate.yaml` exits 0 on the PR branch, and the allow list names only files that Phase 7 changes
-- [ ] `grep -c "pusher.name" .github/workflows/fe-release.yml` = 0
-- [ ] The generator templates match the github-actions templates: for each of the 7 roles,
+- [x] `verify-fe-repo.sh ../cplace-fe --allow pull_request_visual_regression.yaml --allow pull_request_visual_regression_cf_frontend_sdk.yaml --allow pull_request_visual_regression_cf_platform_lib.yaml --allow pull_request_visual_regression_helles_ui.yaml --allow xray-scan.yml --allow pull_request_windows.yaml --allow devkit-test-template.yaml --allow deploy_storybook.yaml --allow pull_request_devkit_branch_off.yaml --allow pull_request_devkit_foundation.yaml --allow pull_request_devkit_info.yaml --allow pull_request_devkit_integrate.yaml --allow pull_request_devkit_local_snapshot.yaml --allow pull_request_devkit_migrate.yaml` exits 0 on the PR branch, and the allow list names only files that Phase 7 changes
+- [x] `grep -c "pusher.name" .github/workflows/fe-release.yml` = 0
+- [x] The generator templates match the github-actions templates: for each of the 7 roles,
       `diff <(sed 's/@master/@<release-branch>/g' <github-actions>/.github/workflow-templates/fe/<role>.yml) libs/create-cplace-workspace/src/lib/templates/build/<role>.template.yml`
       is empty, and `fe-tag-pushed.template.yml` does not exist
-- [ ] No generator template uses a legacy secret, an old release caller or `write-all`:
+- [x] No generator template uses a legacy secret, an old release caller or `write-all`:
       `git grep -nE 'DOT_NPMRC|JFROG_BASE64_TOKEN|GIT_USER|fe-tag\.yml@|fe-release\.template\.yml|write-all' -- libs/create-cplace-workspace/src/lib/templates/build` is empty
-- [ ] The generator templates lint clean with the marker replaced in a scratch copy:
+- [x] The generator templates lint clean with the marker replaced in a scratch copy:
       `tmp=$(mktemp -d) && mkdir -p "$tmp/.github/workflows" && for f in libs/create-cplace-workspace/src/lib/templates/build/*.template.yml; do sed 's/<release-branch>/master/g' "$f" > "$tmp/.github/workflows/$(basename "${f/.template/}")"; done && actionlint "$tmp"/.github/workflows/*.yml`
-- [ ] `npx nx test create-cplace-workspace` is green, including `should have frontend build`
-- [ ] Pre-merge runs green per recipe step 10, including `repo-checks` and `a11y-report`
-- [ ] Post-merge: `Frontend Main CI` green with snapshot; forced `fe-release.yml` dispatch on `main` green; `fe-sonar-scan.yml` dispatch green; the next daily `Check Upmerge` green
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 6 complete. Summary: cplace-fe on the canonical set with its extras; forced release dispatch took <duration>. Please review and reply 'yes' to continue to Phase 7." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
+- [x] `npx nx test create-cplace-workspace` is green, including `should have frontend build` (in PR CI of #3143, run 50361394660)
+- [ ] Pre-merge runs green per recipe step 10, including `repo-checks` and `a11y-report` (PR CI of #3143 green incl. `Repository checks` and `A11Y Report`; the step 10 test PR ran on clone-cplace-fe #9 only, not repeated on cplace-fe; see rollout-log.md)
+- [x] Post-merge: `Frontend Main CI` green with snapshot; forced `fe-release.yml` dispatch on `main` green; `fe-sonar-scan.yml` dispatch green; the next daily `Check Upmerge` green (2026-12-18, upmerge 50521294240 on 2026-12-19; see rollout-log.md)
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 6 complete. Summary: cplace-fe on the canonical set with its extras; forced release dispatch took <duration>. Please review and reply 'yes' to continue to Phase 7." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
-- [ ] On a PR into `main`, the GitHub checks list shows `PR Checks` and it is the gating check; the PR is mergeable.
+- [x] On a PR into `main`, the GitHub checks list shows `PR Checks` and it is the gating check; the PR is mergeable. (#3143 and #3144: `PR Checks` passed and gated the merge, 2026-12-18 and 2026-12-21)
 
 ---
 
@@ -700,14 +704,14 @@ record that.
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] `verify-fe-repo.sh ../cplace-fe` (no `--allow`) exits 0 on the PR branch
-- [ ] Visual regression ×4, Windows and one devkit caller run green on the PR (triggered by the paths they watch, or via a test PR touching those paths), with no deprecation strings
-- [ ] `xray-scan.yml` dispatched on the PR branch is green
-- [ ] Storybook: a full deploy over every configured version, dispatched from the PR branch, is green. If the workflow only deploys from `main`, this is the first run after the merge, and the merge is reverted if it fails. Run link recorded.
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 7 complete. Summary: cplace-fe's direct DOT_NPMRC consumers switched to JFROG_TOKEN; visual regression, Windows, devkit, xray and a full storybook deploy are green. Please review and reply 'yes' to continue to Phase 8." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
+- [x] `verify-fe-repo.sh ../cplace-fe` (no `--allow`) exits 0 on the PR branch
+- [x] Visual regression ×4, Windows and one devkit caller run green on the PR (triggered by the paths they watch, or via a test PR touching those paths), with no deprecation strings (all 6 devkit suites on #3144, the rest on test PR #3145; see rollout-log.md)
+- [x] `xray-scan.yml` dispatched on the PR branch is green (50540730077)
+- [x] Storybook: a full deploy over every configured version, dispatched from the PR branch, is green. If the workflow only deploys from `main`, this is the first run after the merge, and the merge is reverted if it fails. Run link recorded. (dispatched from #3144's branch: https://github.com/collaborationFactory/cplace-fe/actions/runs/50679397805, `success`)
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 7 complete. Summary: cplace-fe's direct DOT_NPMRC consumers switched to JFROG_TOKEN; visual regression, Windows, devkit, xray and a full storybook deploy are green. Please review and reply 'yes' to continue to Phase 8." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
-- [ ] storybook.cplace.io shows every configured version after the deploy run.
+- [ ] storybook.cplace.io shows every configured version after the deploy run. Not met, pre-existing: GitHub Pages has failed to publish every gh-pages commit since 2026-09-03 (last good build 2026-09-02), so the site still serves the September files; see rollout-log.md.
 
 ---
 
@@ -735,12 +739,12 @@ Phase 7 item 1. Keep `id: use-npmrc` if a later step references it.
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] The lockfile still resolves only through `cplace-npm`: `grep -o '"resolved": "https://[^"]*' package-lock.json | grep -vc 'cplace.jfrog.io/artifactory/api/npm/cplace-npm/'` = 0
-- [ ] Local install with the new token: `HOME=$(mktemp -d) JFROG_TOKEN=$TOKEN bash <github-actions>/.github/actions/use-npmrc/write-npmrc.sh` then `npm ci --legacy-peer-deps` with that `HOME` completes, with no E401/E403/E404
-- [ ] `git grep -nE 'DOT_NPMRC|bduff9' -- .github` on the PR branch is empty
-- [ ] On the PR, `code-formatter` and `Run build` (the `qa-product` required checks) are green after a cache miss. Force the miss by deleting the cache: `gh cache delete --all -R collaborationFactory/cplace-e2e`, after the user agrees.
-- [ ] `PAT_TOKEN` is deleted, or kept with the referencing branch or reusable recorded in `rollout-log.md`
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 8 complete. Summary: cplace-e2e installs with its own JFROG_TOKEN; PAT_TOKEN <deleted / kept because …>. Please review and reply 'yes' to continue to Phase 9." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
+- [x] The lockfile still resolves only through `cplace-npm`: `grep -o '"resolved": "https://[^"]*' package-lock.json | grep -vc 'cplace.jfrog.io/artifactory/api/npm/cplace-npm/'` = 0
+- [x] Local install with the new token: `HOME=$(mktemp -d) JFROG_TOKEN=$TOKEN bash <github-actions>/.github/actions/use-npmrc/write-npmrc.sh` then `npm ci --legacy-peer-deps` with that `HOME` completes, with no E401/E403/E404 (run by the user 2026-12-21, passed, no auth errors)
+- [x] `git grep -nE 'DOT_NPMRC|bduff9' -- .github` on the PR branch is empty
+- [x] On the PR, `code-formatter` and `Run build` (the `qa-product` required checks) are green after a cache miss. Force the miss by deleting the cache: `gh cache delete --all -R collaborationFactory/cplace-e2e`, after the user agrees. (user chose to delete only the PR's cache key instead of all caches, 2026-12-21; see rollout-log.md)
+- [x] `PAT_TOKEN` is deleted, or kept with the referencing branch or reusable recorded in `rollout-log.md`
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 8 complete. Summary: cplace-e2e installs with its own JFROG_TOKEN; PAT_TOKEN <deleted / kept because …>. Please review and reply 'yes' to continue to Phase 9." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
 None.
@@ -784,10 +788,10 @@ Record the results in `rollout-log.md`.
 ### Success Criteria:
 
 #### Automated Verification:
-- [ ] The final grep is empty on all 15 default branches (recorded per repo in `rollout-log.md`)
-- [ ] `verify-fe-repo.sh` exits 0 on the default branch of each of the 14 product repos
-- [ ] `inventory.md` has a "deletable when" entry for every legacy secret that `gh secret list` still shows on the 15 repos
-- [ ] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 9 complete. Summary: unused secrets deleted, inventory written, all 15 default branches free of legacy secrets. Please review inventory.md and reply 'yes' to finish." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
+- [x] The final grep is empty on all 15 default branches (recorded per repo in `rollout-log.md`)
+- [x] `verify-fe-repo.sh` exits 0 on the default branch of each of the 14 product repos
+- [x] `inventory.md` has a "deletable when" entry for every legacy secret that `gh secret list` still shows on the 15 repos
+- [x] **HUMAN CHECKPOINT**: Call `AskUserQuestion` now with the question: "Phase 9 complete. Summary: unused secrets deleted, inventory written, all 15 default branches free of legacy secrets. Please review inventory.md and reply 'yes' to finish." Do NOT proceed until the user explicitly approves. This checkpoint cannot be skipped or pre-checked.
 
 #### Manual Verification:
 None.
