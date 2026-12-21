@@ -695,3 +695,20 @@ Further points for the design:
     cplace-fe `release/*` today, and should those pushes trigger releases?
 16. **loomeo and dataciders e2e.** Keep `RUN_E2E: false` and the missing e2e jobs, or enable e2e?
 17. **Template fixes first?** Should one github-actions master PR (template defects 1-5) precede the 14 repo PRs?
+
+## Additional Research: cplace-fe workspace generator templates
+
+*Added: 2026-12-15*
+
+- `cplace-fe: libs/create-cplace-workspace/src/lib/templates/build/` holds 8 `fe-*.template.yml` callers (main, pr,
+  pr-snapshot, pr-close, licenses, cleanup-snapshots, release, tag-pushed). All still use `write-all`, `DOT_NPMRC`,
+  `JFROG_BASE64_TOKEN`, `GIT_USER*`, `fe-tag.yml` and the deprecated `fe-release` reusable (checked on `origin/main`).
+- `build.ts:20-25` copies each file to `.github/workflows/<name without .template>`. `utils/templates.ts:17` replaces
+  `.template.` with `.` in the content; `:29` replaces `<release-branch>` with `getCplaceReleaseBranch()`
+  (`utils/helpers.ts:51-57`: the release branch of the published package, else `master`).
+- `cplace-workspace.spec.ts:152-161` iterates the template folder and checks only that each output exists and contains
+  the release branch, so adding or deleting templates needs no test change.
+- The generator creates no `custom-licenses/` file; a missing `CUSTOM_LICENSES_JSON` file is tolerated anyway.
+- This generator is separate from the FE skeleton in `cplace-build-env-cli` (35053).
+- No rule index covers workflow YAML (github-actions rule links are broken; cplace-fe frontend rules and `CLAUDE.md`
+  do not cover it).
