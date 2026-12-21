@@ -25,7 +25,7 @@ release flow, the tagging, the snapshot cleanup and the upmerge check run as `gi
 | cplace-workflow-fe | master | `svcusr_cf_lowcode_jfrog` | `github-actions[bot]` | same 8 + PERCY_TOKEN | same 5 |
 | cplace-loomeo-fe | main | `svcusr_rpt_loomeo_jfrog` | `github-actions[bot]` | same 8 | same 5 |
 | cplace-fe | main | `squad_fe`; Xray uses the org secrets `ENV_CPLACE_ARTIFACTORY_ACTOR`/`_TOKEN` | `github-actions[bot]`; Apps `sva-actions-read-product-fe` / `sva-actions-write-product-fe` (devkit), `sva-actions-upmerge` (heal, cplace-gh-workflows upmerge) | same 8 + ANTHROPIC_API_KEY, CPLACE_TOKEN, CPLACE_URL, CYPRESS_RECORD_KEY, DEPLOY_STORYBOOK_TOKEN, GH_ACTION_BOT, GRADLE_PROPERTIES, PERCY_TOKEN, SLACK_BOT_TOKEN, SLACK_TOKEN_UPMERGE, SLACK_UPMERGE_CHANNEL_ID, SONARQUBE_MCP_TOKEN, STORYBOOK_ACCESS_TOKEN | same 5 + GH_ACTION_BOT, GRADLE_PROPERTIES, CPLACE_TOKEN |
-| cplace-e2e | master | new dedicated read-only identity, requested by the user (design "cplace-e2e identity"; name not recorded here), stored as `JFROG_TOKEN` on 2026-12-21 | `github-actions[bot]`; `sva-actions-upmerge` App via cplace-gh-workflows (`auto-pr-upmerge`, `frontend-upmerge`) | CPLACE_INTEGRATION_TOKEN, CPLACE_JIRA_TEST_INSTANCE_* (6), CYPRESS_JIRA_* (8), DOT_NPMRC, JFROG_TOKEN, JIRA_TEST_* (6), PAT_TOKEN, SLACK_UPMERGE_CHANNEL_ID | DOT_NPMRC, PAT_TOKEN |
+| cplace-e2e | master | `squad_fe`, the identity behind its old `DOT_NPMRC`; its token stored as `JFROG_TOKEN` on 2026-12-21 (user decision, instead of the new dedicated identity of design "cplace-e2e identity") | `github-actions[bot]`; `sva-actions-upmerge` App via cplace-gh-workflows (`auto-pr-upmerge`, `frontend-upmerge`) | CPLACE_INTEGRATION_TOKEN, CPLACE_JIRA_TEST_INSTANCE_* (6), CYPRESS_JIRA_* (8), DOT_NPMRC, JFROG_TOKEN, JIRA_TEST_* (6), PAT_TOKEN, SLACK_UPMERGE_CHANNEL_ID | DOT_NPMRC, PAT_TOKEN |
 
 No default branch references `DOT_NPMRC`, `JFROG_BASE64_TOKEN` or `GIT_USER*` any more (final grep, rollout-log
 "Final check"). The legacy secrets stay only for the release lines and stale branches below.
@@ -60,13 +60,12 @@ cleanup ticket (34294 "PR 2").
 | `svcusr_2lforge-all-repo-fe@cplace.com` | JFrog | 2lforge-toolbar-fe, 2lforge-trees-fe | install via `JFROG_TOKEN` |
 | `svcusr_cf_cplace_docu@cplace.com` | JFrog | citizen-ai-fe | no longer the install user of office-reports-fe and workflow-fe |
 | `svcusr_rpt_loomeo_jfrog@cplace.com` | JFrog | dataciders-portfolio-management-fe, loomeo-fe | install via `JFROG_TOKEN` |
-| `squad_fe@collaboration-factory.de` | JFrog (shared generic) | cplace-fe, paw-fe, time-bounded-values-fe, resource-management-fe | no longer project-planning-fe's install user |
+| `squad_fe@collaboration-factory.de` | JFrog (shared generic) | cplace-fe, paw-fe, time-bounded-values-fe, resource-management-fe, cplace-e2e | no longer project-planning-fe's install user; now cplace-e2e's `JFROG_TOKEN` (it already was the user behind cplace-e2e's `DOT_NPMRC`) |
 | `svcusr_cplace-lowcode-widget-buld-fe@cplace.com` | JFrog | lowcode-widget-builder-fe | install via `JFROG_TOKEN` |
 | `svcusr_cf_lowcode_jfrog@cplace.com` | JFrog | office-reports-fe, workflow-fe | now also their install user (the `JFROG_USER` / `.npmrc` user mismatch is gone) |
 | `svcusr_cf_projplanning-fe@cplace.com` | JFrog (`bryntum-readers`) | project-planning-fe, incl. `bryntum-update.yml` | install and Bryntum via `JFROG_TOKEN` |
 | `svcusr_cplace-remotfilesys-fe@cplace.com` | JFrog | remote-filesystem-fe | install via `JFROG_TOKEN` |
-| new read-only cplace-e2e identity | JFrog | cplace-e2e (`JFROG_TOKEN`) | **new**; replaces the reference `_authToken` in cplace-e2e's `DOT_NPMRC` |
-| reference `_authToken` (owner unknown) | JFrog | nothing on any default branch; still inside the `DOT_NPMRC` secrets of cplace-e2e and resource-management-fe | goes with `DOT_NPMRC` |
+| reference `_authToken` (research: owner unknown) | JFrog | nothing on any default branch; still inside the `DOT_NPMRC` secrets of cplace-e2e (`squad_fe`, per the user) and resource-management-fe | goes with `DOT_NPMRC` |
 | `ENV_CPLACE_ARTIFACTORY_ACTOR`/`_TOKEN` | JFrog (org secret) | cplace-fe Xray; cplace-gh-workflows upmerge | unchanged |
 | `GIT_USER`/`GIT_USER_TOKEN` per repo | GitHub shared user / PAT | release lines ≤26.4 only (`fe-tag.yml`, check-upmerge, cplace-fe devkit/heal) | **removed from every default branch**; tagging and upmerge check now run as `github-actions[bot]` |
 | `GH_ACTION_BOT` | GitHub PAT | 52 stale/old-release cplace-fe branches | not on `main` |

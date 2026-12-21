@@ -8,6 +8,9 @@ no generated `.npmrc`, no secret value.
 - **27.1 branch-off date:** not tracked here (the user, 2026-12-11)
 - **JFrog request for the cplace-e2e identity** (read-only `svcusr_*`, read on `cplace-npm`, its token as
   cplace-e2e repo secret `JFROG_TOKEN`): not tracked here (the user, 2026-12-11)
+  Outcome (the user, 2026-12-21): no new identity; cplace-e2e keeps `squad_fe`, the user behind its old
+  `DOT_NPMRC`, and its token is stored as `JFROG_TOKEN`. This departs from design "cplace-e2e identity" (a new
+  dedicated `svcusr`); `squad_fe` remains the shared identity of cplace-e2e and four product repos.
 - **Announcement and PR-author notifications:** done by the user (2026-12-11)
 - **Template PR (Phase 1):** https://github.com/collaborationFactory/github-actions/pull/194, merged into master
   2026-12-15 12:04 UTC
@@ -49,7 +52,7 @@ locally, each repo with its own token. The token never goes into a file or a log
 | cplace-resource-management-fe | `squad_fe` | **check** | ok | ok | pass | old token opaque, read identity unknown; confirmed by the user 2026-12-11 |
 | cplace-time-bounded-values-fe | `squad_fe` | | ok | ok | pass | confirmed by the user 2026-12-11 |
 | cplace-workflow-fe | `svcusr_cf_lowcode_jfrog` | **check** | ok | ok | pass | install user was `svcusr_cf_cplace_docu`; confirmed by the user 2026-12-11 |
-| cplace-e2e | new identity (JFrog request) | **check** | ok | ok | pass | token stored 2026-12-21; PR CI install after a cache miss and the user's local `npm ci` passed (Phase 8) |
+| cplace-e2e | `squad_fe` (user decision 2026-12-21: the identity of its old `DOT_NPMRC`, kept instead of a new dedicated identity) | **check** | ok | ok | pass | token stored 2026-12-21; PR CI install after a cache miss and the user's local `npm ci` passed (Phase 8) |
 
 Identity groups for the install check: one repo each from `squad_fe`, `svcusr_cf_lowcode_jfrog` (both flagged
 repos), `svcusr_cf_projplanning-fe`, `svcusr_rpt_loomeo_jfrog`, `svcusr_2lforge-all-repo-fe`, and every
